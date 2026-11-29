@@ -167,7 +167,7 @@ function embeddedName(term, text, offset) {
   // 地名片段及跨代同名人物不能按现有短名直接关联。
   if (term === '斯卡特' && text.slice(0, offset).endsWith('托')) return true;
   if (term === '查拉图' && (text.slice(0, offset).endsWith('老') || text.includes('老查拉图'))) return true;
-  if (term === '赫密斯' && text.slice(offset + term.length).startsWith('语')) return true;
+  if (term === '赫密斯' && /^[语文]/u.test(text.slice(offset + term.length))) return true;
   if (countries.has(term) && /^(?:语|语系|集团|公司)/u.test(text.slice(offset + term.length))) return true;
   return (containingTitles.get(term) || []).some(title => {
     const start = offset - title.indexOf(term);

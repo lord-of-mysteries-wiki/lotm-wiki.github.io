@@ -19,6 +19,14 @@ test('unknown affiliation remains reachable without inventing independent member
  const data=buildCatalog([person({graph_classifications:{organization:[]}})]).characters;
  assert.equal(selectEntries(data,'organizations','unknown').length,1);assert.equal(selectEntries(data,'pathways','unknown').length,1);assert.equal(selectEntries(data,'pathways','ordinary').length,0);
 });
+test('ordinary directory omits historical ordinary periods followed by a changed state',()=>{
+ for(const progression of [[{pathway:'通识者',sequence:'序列5'}],[{scopeLabel:'非凡者身份',sequence:'途径不详'}],[{relation:'context',sequence:'污染异变'}]]){
+  const data=buildCatalog([person({ordinary_in_cited_period:true,graph_profile:{progression}})]).characters;
+  assert.equal(selectEntries(data,'pathways','ordinary').length,0);
+ }
+ const ordinary=buildCatalog([person({ordinary_in_cited_period:true,graph_profile:{progression:[{scopeLabel:'计划中的途径',candidatePathways:['药师']}]}})]).characters;
+ assert.equal(selectEntries(ordinary,'pathways','ordinary').length,1);
+});
 test('artifact classification is read from its own metadata, grade from its canonical title, and duplicates are not inferred',()=>{
  const pages=[{title:'“0-05”许愿神灯',path:'artifacts/entries/0-05/',catalog_groups:['artifacts/sealed','artifacts/equipment/accessories']},{title:'长得像武器的物品',path:'artifacts/entries/other/',catalog_groups:['artifacts/texts/other']}];
  const data=buildCatalog(pages).artifacts;assert.equal(data.entries.length,2);assert.equal(selectEntries(data,'sealed','0').length,1);assert.equal(selectEntries(data,'equipment','accessories').length,1);assert.equal(selectEntries(data,'equipment','weapons').length,0);

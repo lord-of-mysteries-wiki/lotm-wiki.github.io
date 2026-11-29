@@ -3,12 +3,9 @@
 
 .grouping{padding:0 0 18px}.grouping label{display:block;font-size:var(--text-ui);margin-bottom:8px}.grouping select{width:100%;padding:8px;color:var(--ui-ink);background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:7px}.grouping small{display:block;color:var(--ui-muted);line-height:1.5;margin-top:7px}
 
-.cluster-nav{position:absolute;top:24px;left:42px;z-index:2;display:flex;gap:4px;padding:4px;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:9px;backdrop-filter:blur(8px)}
-.cluster-nav button{padding:7px 12px;border:0;border-radius:6px;background:transparent;color:var(--ui-muted);white-space:nowrap}
-.cluster-nav button:hover{color:var(--ui-accent);background:var(--ui-hover)}
-.cluster-nav button[aria-pressed="true"]{background:var(--ui-hover);color:var(--ui-accent)}
-.cluster-nav button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
-@media(max-width:800px){.cluster-nav{top:18px;left:18px;gap:2px}.cluster-nav button{padding:7px 8px;}}
+.cluster-nav.view-tabs{position:absolute;top:24px;left:42px;z-index:2;backdrop-filter:blur(8px);flex-wrap:nowrap}
+@media(max-width:800px){.cluster-nav{top:18px;left:18px}}
+
 
 /* 全站导航：小屏幕可横向滚动，避免遮挡图谱。 */
 /* Classification palette */

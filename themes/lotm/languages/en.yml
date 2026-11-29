@@ -191,8 +191,8 @@ catalog_back: "Back to directory"
 catalog_breadcrumbs: "Directory path"
 catalog_unclassified: "Unclassified"
 catalog_unclassified_work: "Book unspecified"
-catalog_ordinary: "Ordinary in the cited period"
-catalog_ordinary_inferred: "Possibly ordinary in the cited period"
+catalog_ordinary: "Ordinary people"
+catalog_ordinary_inferred: "Ordinary people (inferred)"
 catalog_unknown_pathway: "Pathway unspecified"
 catalog_inferred: "Inferred"
 catalog_group_sealed_0: "Grade 0"
@@ -246,3 +246,4 @@ character_relation_after: "After: "
 character_relation_time_source: "Time source: "
 site_views_label: Total site views
 feedback_form_title: Write and submit feedback
+calendar_month_clues: Date uncertain · Possibly this month

@@ -50,14 +50,14 @@ test('semantic event headings start the narrative after static attributes', () =
 
 test('existing short and multi-topic profiles keep advancement before their actions', () => {
   const {marked}=require('marked');
-  for(const [name,title] of [['洛络塔','经历'],['西里斯·阿瑞匹斯','笔记交易与降临仪式'],['赫密斯','古代活动与语言'],['路德维希','封印与特里尔生活']]) {
+  for(const [name,title] of [['洛络塔','经历'],['西里斯·阿瑞匹斯','兰尔乌斯与降临仪式'],['赫密斯','古代活动与语言'],['路德维希','封印与特里尔求学']]) {
     const source=fs.readFileSync(`source/characters/entries/${name}.md`,'utf8');
     const body=source.replace(/^---\n[\s\S]*?\n---\n/,'');
     const parts=splitCharacterBody(marked.parse(body));
     assert.ok(parts.narrative.includes(title),name);
     assert.ok(!parts.prelude.includes(title),name);
   }
-  for(const [name,attribute] of [['克里斯托','外貌与习惯'],['蒸汽与机械之神','身份与称呼'],['博诺瓦·古斯塔夫','生日与外貌'],['多里安·格雷·亚伯拉罕','契约伙伴马尔莫斯']]) {
+  for(const [name,attribute] of [['克里斯托','身份与外貌'],['蒸汽与机械之神','身份与形貌'],['博诺瓦·古斯塔夫','基本资料'],['多里安·格雷·亚伯拉罕','契约伙伴马尔莫斯']]) {
     const source=fs.readFileSync(`source/characters/entries/${name}.md`,'utf8');
     const parts=splitCharacterBody(marked.parse(source.replace(/^---\n[\s\S]*?\n---\n/,'')));
     assert.ok(parts.prelude.includes(attribute),name);

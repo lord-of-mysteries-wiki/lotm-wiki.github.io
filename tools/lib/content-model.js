@@ -2,9 +2,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const fm = require('hexo-front-matter');
+const { ordinaryStatus } = require('./character-status');
 const root = path.resolve(__dirname, '../..');
 const readJSON = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 function validateCharacterSource(profile) {
+  ordinaryStatus(profile);
   const graph = profile.graph_profile || {};
   if (Object.hasOwn(profile, 'character_record_tables') && typeof profile.character_record_tables !== 'boolean') {
     throw Error('人物共享记录开关必须为布尔值: ' + profile.source);
@@ -79,8 +81,7 @@ function loadModel() {
     }
     return {...data, id:p.entry_id, name:data.name || p.title, ...(stats[p.entry_id] || {}),
       classificationEvidence: evidence,
-      ordinaryInCitedPeriod:p.ordinary_in_cited_period === true || undefined,
-      ordinaryInCitedPeriodInferred:p.ordinary_in_cited_period === 'inferred' || undefined,
+      ordinaryStatus:ordinaryStatus(p),
       documentProfileUrl:'../' + p.path.split('/').map(encodeURIComponent).join('/')};
   });
   const people = new Map(characters.map(p => [p.id, p]));

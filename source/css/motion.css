@@ -15,10 +15,10 @@
     animation: wiki-appear 200ms ease-out;
   }
 
-  .site-title, .nav-links a, .directory-tools button,
-  .cluster-nav button, .graph-controls button, .icon-button,
+  .site-title, .nav-links a,
+  .graph-controls button, .icon-button,
   .person-row, .palette-item, .organization-card summary,
-  .timeline-view-switch a, .stage-switch a {
+  .view-tabs > :is(a,button), .stage-switch a {
     transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
   }
 

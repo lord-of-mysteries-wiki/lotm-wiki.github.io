@@ -13,18 +13,15 @@
         <% if (page.profile_work && !/^待/.test(String(page.profile_work))) { %>
           <div><dt>所属作品</dt><dd><%= page.profile_work %></dd></div>
         <% } %>
-        <% const organizations = [...new Set((page.graph_classifications?.organization || []).map(entry => entry.value))];
-           const profileFacts = (page.profile_facts || []).slice();
-           if (organizations.length && !profileFacts.some(fact => fact.label === '所属组织')) {
-             profileFacts.push({label: '所属组织', source_section: '所属组织与身份'});
-           }
+        <% const organizations = [...new Set((page.graph_classifications?.organization || []).map(entry => entry.value).filter(Boolean))];
+           const profileFacts = character_profile_facts(page, profilePathways);
            profileFacts.forEach(function(fact) {
           const hasSection = fact.source_section && character_has_section(page.content, fact.source_section);
           const directText = hasSection ? character_fact_text(page, fact) : ''; %>
           <% if (fact.label === '途径与序列' && profilePathways.length) { %>
           <div><dt><%= __('character_pathway') %></dt><dd><%= profilePathways.map(entry => entry.name + (entry.inferred ? __('character_inferred_suffix') : '')).join('、') %></dd></div>
           <% } else if (fact.label === '所属组织' && organizations.length) { %>
-          <div><dt><%= fact.label %></dt><dd><% character_organization_pages(organizations, page.graph_classifications?.organization || []).forEach(function(org, index) { %><% if (index) { %>、<% } %><% if (org.path) { %><a href="<%= url_for('/' + org.path) %>"><%= org.name %></a><% } else { %><%= org.name %><% } %><%= org.inferred ? __('character_inferred_suffix') : '' %><% }); %><% (page.graph_classifications?.organization || []).forEach(entry => { %><%- references.cite(entry.source, __('character_source_infobox') + fact.label) %><% }); %></dd></div>
+          <div><dt><%= fact.label %></dt><dd><ul class="character-profile__fact-list"><% character_organization_pages(organizations, page.graph_classifications?.organization || []).forEach(function(org) { %><li><% if (org.path) { %><a href="<%= url_for('/' + org.path) %>"><%= org.name %></a><% } else { %><%= org.name %><% } %><%= org.inferred ? __('character_inferred_suffix') : '' %><% if (org.units?.length) { %><span class="character-profile__unit">（<%= org.units.join('、') %>）</span><% } %></li><% }); %></ul><% (page.graph_classifications?.organization || []).forEach(entry => { %><%- references.cite(entry.source, __('character_source_infobox') + fact.label) %><% }); %></dd></div>
           <% } else if (fact.value && (fact.label === '所属组织' || (!/^待/.test(String(fact.value)) && String(fact.value).length <= 80))) { %>
           <div><dt><%= fact.label %></dt><dd><%- references.text(fact.value, __('character_source_infobox') + fact.label) %></dd></div>
           <% } else if (directText) { %>

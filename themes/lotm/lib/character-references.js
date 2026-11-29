@@ -125,6 +125,7 @@ function shortCharacterSource(source) {
 }
 function createCharacterReferences(page, sourceLabel='来源', initialScope='人物资料') {
   const refs=[];
+  const factLabels=new Set((page.profile_facts||[]).map(fact=>String(fact.label||'').trim()).filter(Boolean));
   function add(source,scope){
     source=String(source||'').trim();
     if(!source)return '';
@@ -183,6 +184,16 @@ function createCharacterReferences(page, sourceLabel='来源', initialScope='人
     // complete locator. Qualifications and prose outside that locator stay visible.
     const complete=`(?:${citation.source}|${authorArticle})`;
     const combined=`${complete}(?:\\s*[；;、，,]\\s*${complete})*`;
+    const scoped=new RegExp(`([（(])([^（）()<>\\n：:]{1,100})[：:]\\s*(${combined})\\s*([）)])`,'g');
+    // A combined attribute label names support scope, not a qualification.
+    // Recognise only the page's existing labels and complete source records.
+    value=value.replace(scoped,(original,open,label,source,close)=>{
+      if((open==='（')!==(close==='）'))return original;
+      label=label.trim();
+      const labels=factLabels.has(label)?[label]:label.split(/[、与及]/).map(part=>part.trim());
+      if(!labels.length||labels.some(part=>!factLabels.has(part)))return original;
+      return cite(unescapeHTML(source),[scope,label].filter(Boolean).join('：'));
+    });
     const wrapped=new RegExp(`(?:（(${combined})）|\\((${combined})\\)|(?:依据[：:]|参见|见)\\s*(${combined})[。]?)`,'g');
     // Keep authored scope/uncertainty in parentheses, but move its citation out
     // with the joining separator. Do not split off an inherited volume locator.

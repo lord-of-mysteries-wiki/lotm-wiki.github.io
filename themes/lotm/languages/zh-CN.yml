@@ -191,8 +191,8 @@ catalog_back: "返回目录"
 catalog_breadcrumbs: "目录路径"
 catalog_unclassified: "未细分"
 catalog_unclassified_work: "作品未标明"
-catalog_ordinary: "所引时期为普通人"
-catalog_ordinary_inferred: "所引时期可能为普通人（推定）"
+catalog_ordinary: "普通人"
+catalog_ordinary_inferred: "普通人（推定）"
 catalog_unknown_pathway: "途径未明"
 catalog_inferred: "推定"
 catalog_group_sealed_0: "0 级"
@@ -246,3 +246,4 @@ character_relation_after: 晚于：
 character_relation_time_source: 时间出处：
 site_views_label: 本站累计浏览次数
 feedback_form_title: 填写并提交反馈
+calendar_month_clues: 日期未定 · 可能在本月发生
