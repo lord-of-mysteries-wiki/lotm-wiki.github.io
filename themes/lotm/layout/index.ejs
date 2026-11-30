@@ -18,7 +18,7 @@
     <% } else if (page.pathway_page) { %>
       <%- partial('_partials/pathway-page') %>
     <% } else if (page.timeline_event) { %>
-      <%- partial('_partials/event-entry') %>
+      <%- partial('_partials/entry-detail', {kind: 'event'}) %>
     <% } else if (String(page.path || '').startsWith('artifacts/entries/')) { %>
       <%- partial('_partials/entry-detail', {kind:'artifact'}) %>
     <% } else if (page.creature_profile) { %>
@@ -31,6 +31,8 @@
       <%- partial('_partials/feedback-form') %>
     <% } else if (page.power_overview) { %>
       <%- partial('_partials/power-overview') %>
+    <% } else if (wiki_is_entry(page)) { %>
+      <%- partial('_partials/entry-detail', {kind: 'worldview'}) %>
     <% } else { %>
       <%- partial('_partials/page-template') %>
     <% } %>

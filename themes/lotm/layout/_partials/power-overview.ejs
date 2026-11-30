@@ -6,5 +6,26 @@ const content = (overview?.content || '').replace(/href="([^"]+)"/g, (whole, hre
   const resolved = new URL(href, base);
   return 'href="' + url_for(resolved.pathname) + resolved.search + resolved.hash + '"';
 });
+const parts = content.split('<div data-pathway-groups></div>');
+if (parts.length !== 2) throw new Error('常规途径总览缺少唯一的表格位置');
+const pages = site.pages.toArray();
+const groups = new Map();
+const zero = new Map(pages.filter(p => p['sequence-level'] === 0).map(p => [p.pathway, p['sequence-name']]));
+for (const item of pages.filter(p => p.pathway_sefirah).sort((a,b) => a.pathway_overview_order - b.pathway_overview_order)) {
+  if (!zero.has(item.title)) throw new Error('途径缺少序列 0：' + item.title);
+  if (!groups.has(item.pathway_sefirah)) groups.set(item.pathway_sefirah, []);
+  groups.get(item.pathway_sefirah).push(item);
+}
 %>
-<article class="article"><h1><%= page.title %></h1><%- content %></article>
+<article class="article"><h1><%= page.title %></h1><%- parts[0] %>
+<table class="pathway-groups">
+  <thead><tr><th scope="col"><%= __('pathway_sefirah') %></th><th scope="col" class="pathway-symbol-cell"><%= __('pathway_symbol_label') %></th><th scope="col"><%= __('pathway_sequence_nine') %></th><th scope="col"><%= __('pathway_high_name') %></th></tr></thead>
+  <% for (const [sefirah, items] of groups) { %>
+  <tbody><% items.forEach((item, index) => { %>
+    <tr><% if (!index) { %><th scope="rowgroup" rowspan="<%= items.length %>"><%= sefirah %></th><% } %>
+      <td class="pathway-symbol-cell"><%- pathway_symbol(item) %></td><td><a href="<%= url_for('/'+item.path) %>"><%= item.title %></a></td>
+      <td><%= zero.get(item.title) %><% if (item.pathway_common_name) { %><%= __('pathway_also_called', item.pathway_common_name) %><% } %></td></tr>
+  <% }); %></tbody>
+  <% } %>
+</table>
+<%- parts[1] %></article>

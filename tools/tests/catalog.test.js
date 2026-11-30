@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {buildCatalog,selectEntries,contextFor,validateCatalogPage}=require('../lib/catalog');
 const {directoryPathways}=require('../lib/content-model');
+const {catalogResults,defaultCatalogSort}=require('../../source/js/catalog');
 const person=(extra={})=>({title:'角色',path:'characters/entries/角色/',source:'characters/entries/角色.md',entry_id:'person',character_profile:true,profile_work:'《诡秘之主》及《宿命之环》',graph_classifications:{organization:[{value:'甲组织',certainty:'inferred'},{value:'乙组织'}]},...extra});
 test('one person belongs to both books and several organizations without duplicating the all-directory entry',()=>{
  const p=person(),data=buildCatalog([p],{'角色':{counts:{诡秘之主:3,宿命之环:2},pathways:[{name:'猎人途径',inferred:true}]}}).characters;
@@ -19,10 +20,36 @@ test('unknown affiliation remains reachable without inventing independent member
  const data=buildCatalog([person({graph_classifications:{organization:[]}})]).characters;
  assert.equal(selectEntries(data,'organizations','unknown').length,1);assert.equal(selectEntries(data,'pathways','unknown').length,1);assert.equal(selectEntries(data,'pathways','ordinary').length,0);
 });
+test('ordinary directory omits historical ordinary periods followed by a changed state',()=>{
+ for(const progression of [[{pathway:'通识者',sequence:'序列5'}],[{scopeLabel:'非凡者身份',sequence:'途径不详'}],[{relation:'context',sequence:'污染异变'}]]){
+  const data=buildCatalog([person({ordinary_in_cited_period:true,graph_profile:{progression}})]).characters;
+  assert.equal(selectEntries(data,'pathways','ordinary').length,0);
+ }
+ const ordinary=buildCatalog([person({ordinary_in_cited_period:true,graph_profile:{progression:[{scopeLabel:'计划中的途径',candidatePathways:['药师']}]}})]).characters;
+ assert.equal(selectEntries(ordinary,'pathways','ordinary').length,1);
+});
 test('artifact classification is read from its own metadata, grade from its canonical title, and duplicates are not inferred',()=>{
  const pages=[{title:'“0-05”许愿神灯',path:'artifacts/entries/0-05/',catalog_groups:['artifacts/sealed','artifacts/equipment/accessories']},{title:'长得像武器的物品',path:'artifacts/entries/other/',catalog_groups:['artifacts/texts/other']}];
  const data=buildCatalog(pages).artifacts;assert.equal(data.entries.length,2);assert.equal(selectEntries(data,'sealed','0').length,1);assert.equal(selectEntries(data,'equipment','accessories').length,1);assert.equal(selectEntries(data,'equipment','weapons').length,0);
 });
+test('equipment uses name order on first render and after switching back from chapter order', () => {
+  const weapon = (title, chapter) => ({
+    title, path: 'artifacts/entries/' + title + '/', catalog_groups: ['artifacts/equipment/weapons'],
+    _content: '《诡秘之主》第一卷第' + chapter + '章'
+  });
+  const {artifacts} = buildCatalog([weapon('“哈里斯刺剑”', 1), weapon('符文钢剑', 6)]);
+  const branch = artifacts.branches.find(branch => branch.id === 'equipment');
+  const first = catalogResults(artifacts, branch);
+  assert.equal(defaultCatalogSort('artifacts', 'sealed'), 'number');
+  assert.equal(defaultCatalogSort('artifacts', 'equipment'), 'name');
+  assert.equal(first.groups[0].definition.id, 'weapons');
+  assert.deepEqual(first.groups[0].entries.map(entry => entry.title), ['符文钢剑', '“哈里斯刺剑”']);
+  const chapters = catalogResults(artifacts, branch, {sort: 'chapters'});
+  assert.equal(chapters.groups[0].definition, undefined);
+  assert.deepEqual(chapters.groups[0].entries.map(entry => entry.title), ['“哈里斯刺剑”', '符文钢剑']);
+  assert.deepEqual(catalogResults(artifacts, branch, {sort: 'name'}), first);
+});
+
 test('directory context follows the declared owner, including creatures outside the worldview folder',()=>{
  const p={title:'生物',path:'creatures/entries/生物/',creature_profile:true,catalog_groups:['worldview/creatures/spirit']};const data=buildCatalog([p]);assert.equal(contextFor(p,data).owner,'worldview');assert.equal(contextFor({worldview_directory:true},data).directory,true);
  assert.equal(data.worldview.branches.find(b=>b.id==='creatures').groups.length,1);

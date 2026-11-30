@@ -1,5 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
+const {ordinaryStatus}=require('./character-status');
+const {selectEntries}=require('../../source/js/catalog');
 const definitions={
  worldview:{path:'worldview/',key:'catalog_worldview',branches:[
   {id:'history',key:'catalog_history',groups:['eras','structure','concepts','topics']},
@@ -103,7 +105,8 @@ function buildCatalog(pages,directory={}) {
    }
    if(!entry.memberships.some(group=>group.branch==='organizations'))entry.memberships.push({branch:'organizations',group:'unknown',key:'catalog_unknown_organization'});
    for(const pathway of data.pathways||[]){entry.memberships.push({branch:'pathways',group:pathway.name,label:pathway.name});if(pathway.inferred)entry.qualifiers['pathways/'+pathway.name]='catalog_inferred';}
-   if(p.ordinary_in_cited_period){entry.memberships.push({branch:'pathways',group:'ordinary',key:'catalog_ordinary'});if(p.ordinary_in_cited_period==='inferred')entry.qualifiers['pathways/ordinary']='catalog_inferred';}
+   const ordinary=ordinaryStatus(p);
+   if(ordinary){entry.memberships.push({branch:'pathways',group:'ordinary',key:'catalog_ordinary'});if(ordinary==='inferred')entry.qualifiers['pathways/ordinary']='catalog_inferred';}
    if(!entry.memberships.some(g=>g.branch==='pathways'))entry.memberships.push({branch:'pathways',group:'unknown',key:'catalog_unknown_pathway'});
   }else{
    const groups=p.catalog_groups||[];
@@ -154,7 +157,6 @@ function buildCatalog(pages,directory={}) {
  }
  return owners;
 }
-function selectEntries(section,branchId='all',group='') {return section.entries.filter(entry=>(branchId==='all'&&!group)||entry.memberships.some(m=>m.branch===branchId&&(!group||m.group===group)));}
 function contextFor(page,catalog){
  if(page.catalog_view)return page.catalog_view;
  const url=pathOf(page);

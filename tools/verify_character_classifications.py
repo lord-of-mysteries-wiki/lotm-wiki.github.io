@@ -2,13 +2,25 @@
 """Check that relationship-graph classifications come from character files."""
 import json
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY = ROOT / 'source/characters/entries'
-from content_model import load_model
-people = load_model()['characters']
+# Compare each graph node with the status projected from its matched source page.
+classification_model = r'''
+const path = require('node:path');
+const { loadModel } = require('./tools/lib/content-model');
+const { ordinaryStatus } = require('./tools/lib/character-status');
+const { characters, profiles } = loadModel();
+const statuses = Object.fromEntries(profiles.map(profile => [
+  path.basename(profile.source, '.md'), ordinaryStatus(profile) ?? null
+]));
+process.stdout.write(JSON.stringify({ characters, statuses }));
+'''
+model = json.loads(subprocess.check_output(['node', '-e', classification_model], cwd=ROOT))
+people = model['characters']
 errors = []
 organization_nodes = set()
 unit_parents = {}
@@ -52,10 +64,8 @@ for person in people:
         errors.append(f'{person["id"]}: missing document')
         continue
     document = path.read_text(encoding='utf-8')
-    for value, key in [('true', 'ordinaryInCitedPeriod'), ('inferred', 'ordinaryInCitedPeriodInferred')]:
-        expected_status = bool(re.search(r'^ordinary_in_cited_period: ' + value + r'$', document, re.M))
-        if bool(person.get(key)) != expected_status:
-            errors.append(f'{person["id"]}: {key} differs from document')
+    if path.stem not in model['statuses'] or person.get('ordinaryStatus') != model['statuses'][path.stem]:
+        errors.append(f'{person["id"]}: ordinaryStatus differs from document')
     match = re.search(r'^graph_classifications: (.+)$', document, re.M)
     if not match:
         continue  # Already reported above.

@@ -28,45 +28,6 @@
   systemTheme.addEventListener('change', applyTheme);
   document.addEventListener('DOMContentLoaded', () => {
     for (const nav of document.querySelectorAll('[data-site-navigation]')) {
-      const root = new URL(nav.dataset.root || './', document.baseURI);
-      const english = (document.documentElement.lang || '').toLowerCase().startsWith('en');
-      const path = decodeURI(location.pathname);
-      const home = document.createElement('a');
-      home.className = 'site-title';
-      home.href = root.href;
-      const siteName = nav.dataset.title || '诡秘之主WIKI';
-      home.setAttribute('aria-label', siteName);
-      const fullTitle = document.createElement('span');
-      fullTitle.className = 'site-title-full';
-      fullTitle.textContent = siteName;
-      const shortTitle = document.createElement('span');
-      shortTitle.className = 'site-title-short';
-      shortTitle.setAttribute('aria-hidden', 'true');
-      shortTitle.textContent = '诡秘';
-      home.append(fullTitle, shortTitle);
-      const links = document.createElement('div');
-      links.className = 'nav-links';
-      const matches = items.flatMap(item => [item.path, ...(item.also || [])].map(prefix => ({ item, prefix: decodeURI(new URL(prefix, root).pathname) })))
-        .filter(candidate => path === candidate.prefix.slice(0, -1) || path.startsWith(candidate.prefix))
-        .sort((a, b) => b.prefix.length - a.prefix.length);
-      for (const item of items) {
-        const link = document.createElement('a');
-        if (item.right) link.className = 'nav-link-right';
-        link.href = new URL(item.path, root).href;
-        const label = english ? item.en : item.zh;
-        link.setAttribute('aria-label', label);
-        link.title = label;
-        const icon = document.createElement('span');
-        icon.className = 'nav-icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = `<svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-${item.icon}"></use></svg>`;
-        const text = document.createElement('span');
-        text.className = 'nav-label';
-        text.textContent = label;
-        link.append(icon, text);
-        if (matches[0]?.item === item) link.setAttribute('aria-current', 'page');
-        links.appendChild(link);
-      }
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'theme-toggle';
@@ -99,7 +60,7 @@
       });
       window.addEventListener('wiki-theme-change', updateToggle);
       updateToggle();
-      nav.replaceChildren(home, links, toggle);
+      nav.appendChild(toggle);
     }
   });
 })();

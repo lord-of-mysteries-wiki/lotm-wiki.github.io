@@ -125,6 +125,19 @@
     el.textContent = text;
     return el;
   }
+  const monthClues = root.querySelector('.almanac-month-clues');
+  function renderMonthClues(month) {
+    const items = mode === 'month' ? events.filter(event => clues.get(event).includes(month)) : [];
+    monthClues.hidden = !items.length;
+    monthClues.querySelector('span').textContent = items.length;
+    monthClues.querySelector('ul').replaceChildren(...items.map(event => {
+      const item = element('li', '');
+      const title = element(event.url ? 'a' : 'span', event.label || event.title);
+      if (event.url) title.href = event.url;
+      item.append(title, element('small', event.note));
+      return item;
+    }));
+  }
   function render() {
     root.dataset.mode = mode;
     for (const button of root.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -199,6 +212,7 @@
       (mode === 'day' ? grid : week).append(cell);
       if(mode !== 'day' && i % 7 === 6) renderRanges(week,n-6*oneDay,n);
     }
+    renderMonthClues(referenceMonth);
     renderAgenda(iso(mode === 'month' ? monthStart(selected) : first), iso(mode === 'month' ? moveMonth(selected,1)-oneDay : first+(count-1)*oneDay));
   }
   function renderRanges(week,first,last) {

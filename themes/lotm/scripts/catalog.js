@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),yaml=require('js-yaml');
-const {buildCatalog,contextFor,selectEntries}=require('../../../tools/lib/catalog');
+const {buildCatalog,contextFor}=require('../../../tools/lib/catalog');
+const {defaultCatalogSort,catalogResults,catalogBreadcrumbs,renderCatalogResults}=require('../../../source/js/catalog');
 const {loadModel}=require('../../../tools/lib/content-model');
 let catalog,labels;
 function get(){
@@ -20,11 +21,20 @@ function get(){
 }
 function label(item){get();return item.label||labels[item.key]||item.id||'';}
 function branchFor(view){return get()[view.owner].branches.find(branch=>branch.id===view.branch);}
-function selection(view){const section=get()[view.owner],branch=branchFor(view),group=branch?.groups.find(g=>g.id===view.group);const overview=view.branch==='overview';const items=selectEntries(section,overview?'all':view.branch,view.group||'');if(section.id==='characters'&&view.branch==='all')items.sort((a,b)=>b.mentions-a.mentions||a.title.localeCompare(b.title,'zh-CN'));if(section.id==='artifacts')items.sort((a,b)=>(a.numberOrder??Infinity)-(b.numberOrder??Infinity)||a.title.localeCompare(b.title,'zh-CN'));return {section,branch,group,overview,items,count:items.length,base:group?.path||branch?.path||section.path};}
+function selection(view) {
+ const section = get()[view.owner];
+ const branch = branchFor(view);
+ const group = branch?.groups.find(group => group.id === view.group);
+ const sort = defaultCatalogSort(section.id, branch?.id);
+ const results = catalogResults(section, branch, {group: view.group, sort});
+ return {...results, section, branch, group, sort, overview: !branch, base: group?.path || branch?.path || section.path};
+}
 hexo.extend.filter.register('before_generate',()=>{catalog=labels=undefined;});
 hexo.extend.helper.register('catalog_context',page=>contextFor(page,get()));
 hexo.extend.helper.register('catalog_section',owner=>get()[owner]);
+hexo.extend.helper.register('catalog_breadcrumbs',context=>catalogBreadcrumbs(get()[context.owner],context.branch,context.group));
 hexo.extend.helper.register('catalog_label',label);
+hexo.extend.helper.register('render_catalog_results',renderCatalogResults);
 hexo.extend.helper.register('catalog_selection',selection);
 hexo.extend.generator.register('catalog-directories',function(){
  const data=get(),routes=[],existing=new Set(this.locals.get('pages').toArray().map(page=>page.path.replace(/index\.html$/,'')));

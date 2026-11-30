@@ -2,7 +2,7 @@
 // Generate review candidates only; never edit wiki pages.
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const {pageReviewId, reviewKey, destinationKey: normalize} = require('./lib/wiki-link-review');
 const frontMatter = require('hexo-front-matter');
 const eventSummaryParts = require('../themes/lotm/lib/event-summary-parts');
 const {isBriefEvent} = require('./lib/event-presentation');
@@ -18,8 +18,22 @@ const pages = files(source).sort().map(file => {
   const data = frontMatter.parse(raw);
   const rel = path.relative(source, file).split(path.sep).join('/');
   const url = String(data.permalink || rel.replace(/index\.md$/, '').replace(/\.md$/, '.html'));
-  return { file, pathwayPage: Boolean(data.pathway_page), pathway: data.pathway, sequenceLevel: data['sequence-level'], name: String(data.title || '').trim(), body: data._content || '', url, brief: Boolean(data.timeline_event && isBriefEvent(data)), summary: String(data.event_summary || ''), summaryLinks: Array.isArray(data.event_summary_links) ? data.event_summary_links : [] };
+  const parts = rel.split('/');
+  const section = parts.length === 1 ? 'site' : parts.slice(0, parts[0] === 'worldview' ? 2 : 1).join('/');
+  const reviewId = pageReviewId(data, section);
+  const body = data._content || '';
+  const lines = body.split(/\r?\n/);
+  const sourceLines = raw.split(/\r?\n/);
+  const offset = sourceLines.length - lines.length;
+  const summaryLine = sourceLines.findIndex(line => /^event_summary:/.test(line)) + 1;
+  const summarySource = sourceLines[summaryLine - 1] || '';
+  return { file, reviewId, lines, offset, summaryLine, summarySource, pathwayPage: Boolean(data.pathway_page), pathway: data.pathway, sequenceLevel: data['sequence-level'], name: String(data.title || '').trim(), body, url, brief: Boolean(data.timeline_event && isBriefEvent(data)), summary: String(data.event_summary || ''), summaryLinks: Array.isArray(data.event_summary_links) ? data.event_summary_links : [] };
 });
+const reviewIds = new Set();
+for (const page of pages) {
+  if (reviewIds.has(page.reviewId)) throw new Error('重复的链接审核词条标识 ' + page.reviewId);
+  reviewIds.add(page.reviewId);
+}
 // Match the published chapter destination for pathways with an aggregated view.
 for (const page of pages) {
   if (page.sequenceLevel === undefined || !page.pathway) continue;
@@ -42,11 +56,10 @@ const rows = [];
 // Rejections are tied to the exact source line and target set, so edits or
 // newly discovered duplicate titles cause a fresh review rather than hiding it.
 const reviewFile = path.join(root, 'tools/wiki-link-rejections.json');
-const rejected = new Set(fs.existsSync(reviewFile) ? JSON.parse(fs.readFileSync(reviewFile, 'utf8')).map(item => item.key) : []);
-function reviewKey(file, term, targets, line) {
-  return crypto.createHash('sha256').update(JSON.stringify([relative(file), term, targets.map(p => relative(p.file)).sort(), line.trim()])).digest('hex');
+const rejected = new Set(JSON.parse(fs.readFileSync(reviewFile, 'utf8')).map(reviewKey));
+function isRejected(page, term, targets, excerpt) {
+  return rejected.has(reviewKey({source: page.reviewId, term, targets: targets.map(target => target.reviewId), excerpt}));
 }
-const normalize = value => path.posix.normalize('/' + String(value).split(/[?#]/)[0]).replace(/\/index\.html$/, '/').replace(/\/$/, '');
 // Previously reviewed summary labels can reveal aliases that are not page
 // titles. They are suggestions only: a label may mean something else elsewhere.
 const aliasTargets = new Map();
@@ -63,12 +76,13 @@ for (const page of pages) {
 }
 function linkedTargets(page) {
   const links = new Set();
-  const base = page.url.endsWith('/') ? page.url : path.posix.dirname(page.url) + '/';
+  const article = page.url.split('#')[0];
+  const base = article.endsWith('/') ? article : path.posix.dirname(article) + '/';
   walkTokens(lexer(page.body), token => {
     if (token.type !== 'link') return;
-    const href = token.href.split('#')[0].split('?')[0];
+    const href = token.href;
     if (href && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) {
-      try { links.add(normalize(path.posix.join(base, decodeURIComponent(href)))); } catch (_) { /* Invalid URL: do not suppress a candidate. */ }
+      try { links.add(normalize(href.startsWith('#') ? article + href : path.posix.join(base, decodeURIComponent(href)))); } catch (_) { /* Invalid URL: do not suppress a candidate. */ }
     }
   });
   return links;
@@ -77,9 +91,7 @@ for (const page of pages) {
   const seen = new Map();
   const linked = linkedTargets(page);
   let fence = null, htmlBlock = false;
-  const lines = page.body.split(/\r?\n/);
-  // Front matter length provides original file line numbers.
-  const offset = fs.readFileSync(page.file, 'utf8').split(/\r?\n/).length - lines.length;
+  const {lines, offset, summaryLine, summarySource} = page;
   lines.forEach((line, index) => {
     const marker = line.match(/^\s{0,3}(`{3,}|~{3,})/);
     if (marker) { if (!fence) fence = marker[1]; else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = null; return; }
@@ -100,7 +112,7 @@ for (const page of pages) {
             ? (names.get(term + '途径') || []).filter(p => /\/worldview\/pathways\//.test(p.file)) : [];
           const allTargets = (pathway.length === 1 ? pathway : names.get(term)).filter(p => p.file !== page.file);
           const targets = allTargets.filter(p => !linked.has(normalize(p.url)));
-          if (!targets.length || rejected.has(reviewKey(page.file, term, allTargets, line))) continue;
+          if (!targets.length || isRejected(page, term, allTargets, line)) continue;
           const key = term + '\0' + allTargets.map(p => p.file).join('\0');
           const prev = seen.get(key);
           if (prev) { prev.count++; continue; }
@@ -123,14 +135,12 @@ for (const page of pages) {
       const variants = candidate.term.includes('·') ? candidate.term.split('·') : [];
       const unquoted = candidate.term.replace(/^[“‘「『]|[”’」』]$/g, '');
       if (unquoted !== candidate.term) variants.push(unquoted);
-      const summaryLine = fs.readFileSync(page.file, 'utf8').split(/\r?\n/).findIndex(line => /^event_summary:/.test(line)) + 1;
-      const summarySource = fs.readFileSync(page.file, 'utf8').split(/\r?\n/)[summaryLine - 1] || '';
       for (const short of new Set(variants)) {
         const knownAliases = aliasTargets.get(short);
         const alreadySuggested = knownAliases && knownAliases.size === 1 && knownAliases.has(normalize(candidate.targets[0].url));
         if (short.length >= 2 && !alreadySuggested && !names.has(short) && page.summary.includes(short) && !page.summary.includes(candidate.term) &&
             !summaryParts.some(link => link.text.includes(short)) &&
-            !rejected.has(reviewKey(page.file, short, candidate.targets, summarySource))) {
+            !isRejected(page, short, candidate.targets, summarySource)) {
           rows.push([relative(page.file), summaryLine, short, '简记摘要简称待核对', relative(candidate.targets[0].file), 1, page.summary]);
         }
       }
@@ -139,8 +149,6 @@ for (const page of pages) {
   if (page.brief) {
     const summarySeen = new Map();
     const linkedSummary = summaryTargets;
-    const summarySourceLines = fs.readFileSync(page.file, 'utf8').split(/\r?\n/);
-    const summaryLine = summarySourceLines.findIndex(line => /^event_summary:/.test(line)) + 1;
     for (const match of page.summary.matchAll(pattern)) {
       const term = match[0];
       const after = page.summary.slice(match.index + term.length);
@@ -148,7 +156,7 @@ for (const page of pages) {
         ? (names.get(term + '途径') || []).filter(p => /\/worldview\/pathways\//.test(p.file)) : [];
       const allTargets = (pathway.length === 1 ? pathway : names.get(term)).filter(p => p.file !== page.file);
       const targets = allTargets.filter(p => !linkedSummary.has(normalize(p.url)));
-      if (!targets.length || rejected.has(reviewKey(page.file, term, allTargets, summarySourceLines[summaryLine - 1] || ''))) continue;
+      if (!targets.length || isRejected(page, term, allTargets, summarySource)) continue;
       const key = term + '\0' + allTargets.map(p => p.file).join('\0');
       const prev = summarySeen.get(key);
       if (prev) { prev.count++; continue; }
@@ -162,7 +170,7 @@ for (const page of pages) {
       if (targets.length !== 1 || targets[0].file === page.file || linkedSummary.has(url)) continue;
       // Do not propose a substring inside an explicitly linked longer label.
       if (summaryParts.some(link => link.text.includes(alias))) continue;
-      if (rejected.has(reviewKey(page.file, alias, targets, summarySourceLines[summaryLine - 1] || ''))) continue;
+      if (isRejected(page, alias, targets, summarySource)) continue;
       rows.push([relative(page.file), summaryLine, alias, '简记摘要别名待核对', relative(targets[0].file), 1, page.summary]);
     }
   }
