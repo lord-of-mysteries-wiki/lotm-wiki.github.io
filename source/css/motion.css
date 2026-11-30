@@ -18,18 +18,18 @@
   .site-title, .nav-links a,
   .graph-controls button, .icon-button,
   .person-row, .palette-item, .organization-card summary,
-  .view-tabs > :is(a,button), .stage-switch a {
+  .view-tabs > :is(a,button) {
     transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
   }
 
-  .directory-list > a, .artifact-directory ul > li > a {
+  .directory-list > a {
     transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
   }
 
   .person-hover:not([hidden]) { animation: wiki-appear 140ms ease-out; }
 
   @media (hover: hover) {
-    .directory-list > a:hover, .artifact-directory ul > li > a:hover {
+    .directory-list > a:hover {
       transform: translateY(-2px);
     }
   }

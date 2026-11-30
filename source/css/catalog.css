@@ -1,12 +1,5 @@
 /* One reading width and hierarchy for directory pages and entry navigation. */
-.main-content>.breadcrumbs,.catalog-nav,.catalog-directory{box-sizing:border-box;max-width:52rem;margin-left:auto;margin-right:auto;min-width:0}
-.main-content>.breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin-bottom:.65rem;color:var(--ui-muted);font:400 var(--text-meta)/1.7 var(--font-ui)}
-.main-content>.breadcrumbs[hidden]{display:none}
-.main-content>.breadcrumbs a{color:var(--ui-muted);font-weight:400;text-decoration:none}
-.main-content>.breadcrumbs a:hover{color:var(--ui-link);text-decoration:underline;text-underline-offset:.2em}
-.main-content>.breadcrumbs>[aria-hidden]{display:inline-flex;align-items:center;flex-shrink:0;color:var(--ui-line);font-size:var(--text-ui)}
-.main-content>.breadcrumbs svg{width:.7rem;height:.7rem}
-.main-content>.breadcrumbs>[aria-current]{font-weight:400;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:28rem}
+.catalog-nav,.catalog-directory{box-sizing:border-box;max-width:52rem;margin-left:auto;margin-right:auto;min-width:0}
 .catalog-nav{position:sticky;top:0;z-index:30;background:var(--ui-page);border-bottom:1px solid var(--ui-hover);margin-bottom:1.6rem;display:flex;align-items:center;gap:1rem;font:400 var(--text-ui)/1.5 var(--font-ui)}
 .catalog-nav[hidden]{display:none}
 .catalog-nav nav{display:flex;gap:1.5rem;overflow-x:auto;min-width:0;scrollbar-width:thin;flex:1}
@@ -43,7 +36,6 @@
 .catalog-directory [hidden]{display:none!important}.catalog-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .catalog-directory :is(a,button,input,select):focus-visible,.catalog-nav a:focus-visible{outline:2px solid var(--ui-link);outline-offset:3px}
 @media(max-width:700px){
- .main-content>.breadcrumbs{gap:.3rem .5rem}.main-content>.breadcrumbs>[aria-current]{max-width:14rem}
  .catalog-nav{gap:.75rem}.catalog-nav nav{gap:1.15rem}.catalog-nav nav a{padding:.65rem 0}
  .catalog-filters select{min-width:0;max-width:65vw}
  .catalog-has-side .catalog-browser{display:block}.catalog-side{display:none}.catalog-has-side .catalog-group-control{display:flex}

@@ -49,7 +49,6 @@ h2 { font-size: var(--text-section); line-height: 1.4; }
 h3 { font-size: var(--text-subheading); line-height: 1.45; }
 .site-title { font-size: var(--text-body); }
 .nav-links,.topbar .nav-links { font-size: var(--text-body); }
-.hero h1 { letter-spacing: .035em; }
 .site-footer { font-size: var(--text-meta); }
 .button { font-size: var(--text-ui); }
 .article { line-height: 1.7; }

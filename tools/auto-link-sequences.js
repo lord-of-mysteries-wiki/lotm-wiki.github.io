@@ -168,6 +168,8 @@ function embeddedName(term, text, offset) {
   if (term === '斯卡特' && text.slice(0, offset).endsWith('托')) return true;
   if (term === '查拉图' && (text.slice(0, offset).endsWith('老') || text.includes('老查拉图'))) return true;
   if (term === '赫密斯' && /^[语文]/u.test(text.slice(offset + term.length))) return true;
+  // 灾难魔药配方要求普通碎片，与专页中的特殊镜中世界碎片不同。
+  if (term === '镜中世界碎片' && text.includes('非特殊镜中世界碎片')) return true;
   if (countries.has(term) && /^(?:语|语系|集团|公司)/u.test(text.slice(offset + term.length))) return true;
   return (containingTitles.get(term) || []).some(title => {
     const start = offset - title.indexOf(term);
@@ -183,6 +185,7 @@ for (const page of pages) {
   let head = separator[0];
   const body = page.raw.slice(head.length);
   const base = page.url.endsWith('/') ? page.url : path.posix.dirname(page.url) + '/';
+  const [ownPagePath] = page.url.split('#');
   const already = new Set();
   // Count existing relative links so a page does not repeatedly link the same target.
   require('marked').walkTokens(require('marked').lexer(body), token => {
@@ -224,7 +227,7 @@ for (const page of pages) {
         if (!targets || targets.length !== 1) return whole;
         const target = targets[0];
         const normalized = path.posix.normalize(target.url.split('#')[0]).replace(/\/$/, '');
-        if (target.file === page.file || (!organizations.has(whole) && already.has(normalized))) return whole;
+        if (target.file === page.file || target.url === ownPagePath || (!organizations.has(whole) && already.has(normalized))) return whole;
         const [targetPath, fragment] = target.url.split('#');
         let href = path.posix.relative(base, targetPath) + (fragment ? '#' + fragment : '');
         if (!href) return whole;

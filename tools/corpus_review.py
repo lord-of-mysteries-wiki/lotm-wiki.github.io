@@ -28,6 +28,29 @@ SUMMARY = re.compile(r'^\s*第' + NUM + r'[部卷]总结\s*$')
 CHAPTER = re.compile(r'^\s*\??(第' + NUM + r'章(?:\s*[^\n\r]{1,70})?)\s*$')
 EXTRA = re.compile(r'^一个普通人的日常（' + NUM + r'）$')
 
+def correct_coi_volume_seven_heading(text):
+    # The collected edition labels chapter 37 with chapter 36's title.
+    # The publisher's chapter 37 is 愚弄. Check the neighboring headings and
+    # both openings before correcting the label, without changing either body.
+    volume = re.search(r'^第七部 第二定律$', text, re.MULTILINE)
+    if not volume:
+        return text
+
+    headings = []
+    header = re.compile(r'^第' + NUM + r'([部卷章])[^\r\n]*$', re.MULTILINE)
+    for match in header.finditer(text, volume.end()):
+        if match.group(1) != '章':
+            break
+        headings.append(match)
+    for first, second, following in zip(headings, headings[1:], headings[2:]):
+        if (first.group() == second.group() == '第三十六章 往前走'
+                and following.group() == '第三十八章 分配'
+                and text[first.end():second.start()].lstrip().startswith('上下左右前后都是灰白雾气')
+                and text[second.end():following.start()].lstrip().startswith('被无数知识灌输的“愚者”')):
+            return text[:second.start()] + '第三十七章 愚弄' + text[second.end():]
+    return text
+
+
 @lru_cache(maxsize=1)
 def read_reference_text(path, encoding):
     text = path.read_text(encoding=encoding)
@@ -42,6 +65,7 @@ def read_reference_text(path, encoding):
                 end = second.end() + following.start()
                 if text[first.end():second.start()].strip() == text[second.end():end].strip():
                     text = text[:first.start()] + text[second.start():]
+        text = correct_coi_volume_seven_heading(text)
     return text
 
 

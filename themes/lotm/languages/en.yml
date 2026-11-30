@@ -2,25 +2,6 @@ nav_label: Main navigation
 explore_relationships: Explore the relationship graph
 footer_note: Unofficial fan site
 related_timeline_events: Related events
-home_explore: Explore
-home_featured: Featured characters
-home_all_characters: All characters
-home_character_profile: Character profile
-home_characters: Characters
-home_characters_desc: Profiles and histories
-home_relationships: Relationships
-home_relationships_desc: Connections between characters
-home_power: Power system
-home_power_desc: Pathways, sequences and powers
-home_timeline: Timeline
-home_timeline_desc: Events and chronology
-home_artifacts: Extraordinary items
-home_artifacts_desc: Sealed artifacts and mystical items
-home_world: World
-home_world_desc: History, nations and organizations
-home_klein: Klein Moretti
-home_audrey: Audrey Hall
-home_lumian: Lumian Lee
 
 pathway_sequences: Sequences
 
@@ -188,6 +169,7 @@ catalog_entries: "entries"
 catalog_empty: "No matching entries."
 catalog_open: "View: "
 catalog_back: "Back to directory"
+page_breadcrumbs: "Page path"
 catalog_breadcrumbs: "Directory path"
 catalog_unclassified: "Unclassified"
 catalog_unclassified_work: "Book unspecified"
@@ -247,3 +229,8 @@ character_relation_time_source: "Time source: "
 site_views_label: Total site views
 feedback_form_title: Write and submit feedback
 calendar_month_clues: Date uncertain · Possibly this month
+pathway_sefirah: "Sefirah"
+pathway_sequence_nine: "Pathway (Sequence 9)"
+pathway_high_name: "Sequence 0 / common name"
+pathway_also_called: " (also called %s)"
+pathway_primary_summary: " corresponds to %s. Its Sequence 0 is %s."

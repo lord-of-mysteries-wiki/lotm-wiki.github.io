@@ -63,8 +63,8 @@ test('event overview reuses bibliography entries instead of adding its original 
   const page={title:'事件',content:'<p>详细经过。</p>',event_summary:'事件概括。',event_source:fact,event_time_source:time};
   let renderedView;
   const sourcesTemplate=fs.readFileSync('themes/lotm/layout/_partials/entry-sources.ejs','utf8');
-  const html=ejs.render(fs.readFileSync('themes/lotm/layout/_partials/event-entry.ejs','utf8'),{
-    page,entry_detail_view:(page,kind)=>renderedView=createEntryDetail(page,kind),event_date_label:()=>'',
+  const html=ejs.render(fs.readFileSync('themes/lotm/layout/_partials/entry-detail.ejs','utf8'),{
+    page,kind:'event',entry_detail_view:(page,kind)=>renderedView=createEntryDetail(page,kind),event_date_label:()=>'',
     event_summary_parts:()=>[{text:page.event_summary}],__:key=>key,url_for:x=>x,
     partial:(name,data)=>name==='_partials/entry-sources'?ejs.render(sourcesTemplate,{...data,__:key=>key}):''
   });
@@ -82,7 +82,7 @@ test('event template displays the era date once and keeps the time evidence coll
   const path=require('node:path');
   const ejs=require('ejs');
   const {eventDateLabel}=require('../lib/event-presentation');
-  const template=fs.readFileSync(path.join(__dirname,'../../themes/lotm/layout/_partials/event-entry.ejs'),'utf8');
+  const template=fs.readFileSync(path.join(__dirname,'../../themes/lotm/layout/_partials/entry-detail.ejs'),'utf8');
   const page={
     title:'四皇之战',
     content:'<p>四皇交战。</p>',
@@ -91,7 +91,7 @@ test('event template displays the era date once and keeps the time evidence coll
     event_time_basis:'纪元年份见作者年表。'
   };
   const html=ejs.render(template,{
-    page,
+    page, kind: 'event',
     entry_detail_view:createEntryDetail,
     event_date_label:eventDateLabel,
     __:key=>key,

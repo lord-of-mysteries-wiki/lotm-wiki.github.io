@@ -1,6 +1,7 @@
 'use strict';
 const crypto=require('node:crypto');
 const {ordinaryStatus}=require('./character-status');
+const {selectEntries}=require('../../source/js/catalog');
 const definitions={
  worldview:{path:'worldview/',key:'catalog_worldview',branches:[
   {id:'history',key:'catalog_history',groups:['eras','structure','concepts','topics']},
@@ -156,7 +157,6 @@ function buildCatalog(pages,directory={}) {
  }
  return owners;
 }
-function selectEntries(section,branchId='all',group='') {return section.entries.filter(entry=>(branchId==='all'&&!group)||entry.memberships.some(m=>m.branch===branchId&&(!group||m.group===group)));}
 function contextFor(page,catalog){
  if(page.catalog_view)return page.catalog_view;
  const url=pathOf(page);

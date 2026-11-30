@@ -57,7 +57,6 @@ button .wiki-icon, .searchbox .wiki-icon { width: 20px; height: 20px; }
   place-items: center;
   border-radius: 7px;
 }
-.world-map .map-timebar button[data-play] { border-radius: 50%; }
 
 @media (pointer: coarse) {
   .world-map .map-timebar button, .almanac .almanac-period button[data-step] {
@@ -76,4 +75,27 @@ button .wiki-icon, .searchbox .wiki-icon { width: 20px; height: 20px; }
 @media(max-width:800px) {
   .view-tabs { gap:2px; }
   .view-tabs > :is(a,button) { padding:7px 8px; }
+}
+
+/* Page breadcrumbs appear on catalog entries and ordinary pages alike. */
+.main-content > .breadcrumbs {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .65rem;
+  max-width: 52rem;
+  min-width: 0;
+  margin: 0 auto .65rem;
+  color: var(--ui-muted);
+  font: 400 var(--text-meta)/1.7 var(--font-ui);
+}
+.breadcrumbs a { color: var(--ui-muted); text-decoration: none; }
+.breadcrumbs a:hover { color: var(--ui-link); text-decoration: underline; text-underline-offset: .2em; }
+.breadcrumbs > [aria-hidden] { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--ui-line); }
+.breadcrumbs svg { width: .7rem; height: .7rem; }
+.breadcrumbs > [aria-current] { max-width: 28rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 700px) {
+  .main-content > .breadcrumbs { gap: .3rem .5rem; }
+  .breadcrumbs > [aria-current] { max-width: 14rem; }
 }

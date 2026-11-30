@@ -55,4 +55,25 @@ for(const entry of symbolEntries){
  assert.ok(getText(credits[0]).endsWith('：'+entry.pathway_symbol_source.trim()),entry.title+' changed symbol provenance');
  assert.equal(findAll(n=>n.type==='tag'&&n.name==='a',credits[0].children).length,0,entry.title+' symbol credit must not regenerate links');
 }
+const overviewPages = ['power/index.html', 'worldview/pathways/index.html'];
+const overviewTables = overviewPages.map(route => {
+ const elements = nodes(fs.readFileSync(path.join('public', route), 'utf8'));
+ const tables = elements.filter(el => el.name === 'table' && el.attribs.class === 'pathway-groups');
+ assert.equal(tables.length, 1, route);
+ const groups = findAll(el => el.name === 'tbody', tables[0].children);
+ assert.equal(groups.length, 9, route);
+ const items = groups.flatMap(group => findAll(el => el.name === 'tr', group.children));
+ assert.equal(items.length, 22, route);
+ return items.map(item => {
+  const links = findAll(el => el.name === 'a', item.children);
+  assert.equal(links.length, 1, route);
+  assert.equal(findAll(el => el.name === 'svg', item.children).length, 1, route);
+  const pathname = decodeURIComponent(links[0].attribs.href);
+  const prefix = '/lotm-wiki.github.io/';
+  assert.ok(pathname.startsWith(prefix) && fs.existsSync(path.join('public', pathname.slice(prefix.length))), pathname);
+  return [links[0].attribs.href, getText(item).replace(/\s+/g, '')];
+ });
+});
+assert.deepEqual(overviewTables[0], overviewTables[1]);
+assert.equal(new Set(overviewTables[0].map(row => row[0])).size, 22);
 console.log('PASS:',pages,'single pathway pages;',chapters,'chapters; no retired routes or links;',links,'pathway anchors; author citations deduplicated and retained');

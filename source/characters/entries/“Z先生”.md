@@ -6,7 +6,7 @@ title: "“Z先生”"
 layout: index
 character_profile: true
 character_record_tables: true
-graph_classifications: {"organization":[{"value":"极光会","source":"《诡秘之主》第一卷第104章、第186章；第三卷第197章","note":"极光会神使代号，姓名与跨卷任职者的连续性未明。"}],"nationality":[{"value":"鲁恩","certainty":"inferred","source":"《诡秘之主》第一卷第210章；第三卷第4章","note":"廷根事件时居于恩马特港；鲁恩身份推定。"}]}
+graph_classifications: {"organization":[{"value":"极光会","source":"《诡秘之主》第一卷第104章、第186章；第三卷第197章","note":"极光会神使代号，姓名与跨卷任职者的连续性未明。"}],"nationality":[{"value":"鲁恩","certainty":"inferred","source":"《诡秘之主》第一卷第210章；第三卷第4章","note":"廷根事件期间居住在恩马特港。"}]}
 permalink: "characters/entries/“Z先生”/"
 profile_work: "诡秘之主"
 profile_facts: [{"label": "所属组织"}, {"label": "国籍", "source_section": "身份与活动地"}, {"label": "活动地", "source_section": "身份与活动地"}]

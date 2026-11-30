@@ -1,6 +1,14 @@
 <% const view = pathway_view(page); const sequences = view.sequences; %>
 <article class="pathway-page" style="<%= pathway_color_vars(page) %>">
-  <header class="pathway-heading"><div class="pathway-identity"><h1><%= page.title %></h1><%- pathway_symbol(page) %></div><div class="page-content"><%- view.intro %></div></header>
+  <header class="pathway-heading">
+    <div class="pathway-identity"><h1><%= page.title %></h1><%- pathway_symbol(page) %></div>
+    <div class="page-content">
+      <% if (page.pathway_sefirah) { %>
+      <p><strong><%= page.title %></strong><% if (page.pathway_common_name) { %><%= __('pathway_also_called', page.pathway_common_name) %><% } %><%= __('pathway_primary_summary', page.pathway_sefirah, sequences.find(s => s.level === 0).name) %></p>
+      <% } %>
+      <%- view.intro %>
+    </div>
+  </header>
   <div class="pathway-workspace">
     <nav class="pathway-sequences" aria-label="<%= __('pathway_sequences') %>">
       <label for="pathway-select"><%= __('pathway_sequences') %></label>
@@ -17,8 +25,7 @@
       <%- partial('_partials/wiki-related') %>
       <div class="pathway-references"><%- view.tail %>
         <% const symbolSource = pathway_symbol_source(page); if (symbolSource) { %><p class="pathway-symbol-credit"><%= __('pathway_symbol_credit') %>：<%= symbolSource %></p><% } %>
-        <% if (view.references.length) { %><h2 id="pathway-sources"><%= __('pathway_sources') %></h2>
-        <ol><% view.references.forEach((ref, i) => { %><li id="pathway-source-<%= i + 1 %>"><%- ref.html %><small><%= ref.scopes.join('；') %></small></li><% }); %></ol><% } %>
+        <%- partial('_partials/entry-sources', {kind:'pathway', references:{refs:view.references}, notes:''}) %>
       </div>
     </div>
   </div>
