@@ -67,7 +67,7 @@ const dateGroup = function(group, year, month, yearHeading) {
   <section class="story-canvas" aria-label="时间线">
     <div class="story-toolbar">
       <%- partial('_partials/timeline-navigation') %>
-      <div class="timeline-view-switch timeline-depth" role="group" aria-label="<%= __('timeline_depth') %>" hidden>
+      <div class="view-tabs timeline-depth" role="group" aria-label="<%= __('timeline_depth') %>" hidden>
         <% ['spoiler', 'era', 'year', 'all'].forEach((key, depth) => { %>
           <button type="button" data-depth="<%= depth %>" aria-pressed="<%= depth === 0 %>"><%= __('timeline_depth_' + key) %></button>
         <% }); %>

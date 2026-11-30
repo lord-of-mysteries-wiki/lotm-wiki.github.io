@@ -28,7 +28,7 @@ const records = wiki_events().map(item => {
       <div><button data-step="-1" aria-label="上一时段"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-prev"></use></svg></button><button data-step="1" aria-label="下一时段"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-next"></use></svg></button></div>
     </div>
     <div class="almanac-tools">
-      <div role="group" aria-label="日历视图"><button data-mode="day">日</button><button data-mode="week">周</button><button data-mode="month" aria-pressed="true">月</button></div>
+      <div class="view-tabs" role="group" aria-label="日历视图"><button data-mode="day">日</button><button data-mode="week">周</button><button data-mode="month" aria-pressed="true">月</button></div>
       <select aria-label="跳到有事件的月份"><option value="">跳转月份</option></select>
       <button type="button" data-find-events>查找事件</button>
     </div>
@@ -36,7 +36,12 @@ const records = wiki_events().map(item => {
   <div class="almanac-sheet">
   <div class="almanac-weekdays" aria-hidden="true"><% for (const day of '一二三四五六日') { %><span>周<%=day%></span><% } %></div>
   <div class="almanac-grid"></div>
-  </div><dialog class="event-finder" aria-label="查找事件">
+  </div>
+  <details class="almanac-month-clues" hidden>
+    <summary><%= __('calendar_month_clues') %>（<span></span>）</summary>
+    <ul></ul>
+  </details>
+  <dialog class="event-finder" aria-label="查找事件">
     <div class="agenda-head"><label>查找事件<select data-agenda aria-label="事件范围"><option value="period">本期事件</option><option value="all">全部事件</option></select></label>
     <input type="search" aria-label="搜索事件" placeholder="搜索事件名称"><button type="button" data-close-finder>关闭</button></div>
     <div class="agenda-list" tabindex="0"></div>

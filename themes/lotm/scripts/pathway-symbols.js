@@ -32,14 +32,3 @@ hexo.extend.filter.register('before_generate', function () {
     if (page.pathway_symbol) symbol(page, this);
   }
 });
-hexo.extend.filter.register('after_render:html', function (html) {
-  if (!html.includes('class="pathway-groups"')) return html;
-  const pages = new Map(this.locals.get('pages').toArray().filter(p => p.pathway_symbol).map(p => [p.title, p]));
-  return html.replace(/<table class="pathway-groups">[\s\S]*?<\/table>/g, table => {
-    table = table.replace(/(<thead><tr><th[^>]*>[\s\S]*?<\/th>)/, `$1<th scope="col" class="pathway-symbol-cell">${this.theme.i18n.__(this.config.language)('pathway_symbol_label')}</th>`);
-    return table.replace(/<td><a href="([^"]+)">([^<]+途径)<\/a><\/td>/g, (all, href, title) => {
-      const page = pages.get(title);
-      return `<td class="pathway-symbol-cell">${page ? symbol(page, this) : ''}</td>${all}`;
-    });
-  });
-});

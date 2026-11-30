@@ -2,9 +2,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const fm = require('hexo-front-matter');
+const { ordinaryStatus } = require('./character-status');
 const root = path.resolve(__dirname, '../..');
 const readJSON = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 function validateCharacterSource(profile) {
+  ordinaryStatus(profile);
   const graph = profile.graph_profile || {};
   if (Object.hasOwn(profile, 'character_record_tables') && typeof profile.character_record_tables !== 'boolean') {
     throw Error('人物共享记录开关必须为布尔值: ' + profile.source);
@@ -40,15 +42,17 @@ function directoryPathways(person,sequencePaths) {
     }
   return [...pathways].map(([name,inferred])=>({name,inferred}));
 }
-function loadModel() {
-  // Character pages have one canonical source. Alias stubs and compatibility
-  // documents must not quietly generate additional public routes.
-  const characterRoot = path.join(root, 'source/characters');
+function validateCharacterDirectory(characterRoot) {
   for (const file of fs.readdirSync(characterRoot, {recursive:true})) {
     if (file.endsWith('.md') && file !== 'index.md' && !/^entries\/[^/]+\.md$/.test(file)) {
       throw Error('人物目录只保留正式档案，不允许别名或兼容文档: ' + file);
     }
   }
+}
+function loadModel() {
+  // Character pages have one canonical source. Alias stubs and compatibility
+  // documents must not quietly generate additional public routes.
+  validateCharacterDirectory(path.join(root, 'source/characters'));
   const profiles = pages('source/characters/entries');
   profiles.forEach(validateCharacterSource);
   const events = pages('source/timeline').filter(p => p.timeline_event === true);
@@ -79,8 +83,7 @@ function loadModel() {
     }
     return {...data, id:p.entry_id, name:data.name || p.title, ...(stats[p.entry_id] || {}),
       classificationEvidence: evidence,
-      ordinaryInCitedPeriod:p.ordinary_in_cited_period === true || undefined,
-      ordinaryInCitedPeriodInferred:p.ordinary_in_cited_period === 'inferred' || undefined,
+      ordinaryStatus:ordinaryStatus(p),
       documentProfileUrl:'../' + p.path.split('/').map(encodeURIComponent).join('/')};
   });
   const people = new Map(characters.map(p => [p.id, p]));
@@ -173,5 +176,5 @@ function loadModel() {
   const relationChronology = createRelationChronology({relations,events});
   return {profiles,characters,events,relations,relationChronology,categories,directory,countries,worldMap};
 }
-module.exports={loadModel,validateCharacterSource,directoryPathways};
+module.exports={loadModel,validateCharacterDirectory,validateCharacterSource,directoryPathways};
 if(require.main===module)process.stdout.write(JSON.stringify(loadModel()));

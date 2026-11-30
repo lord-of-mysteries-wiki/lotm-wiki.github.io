@@ -1,7 +1,28 @@
-<% const view=entry_detail_view(page,kind); %>
+<% const view = entry_detail_view(page, kind);
+   const isEvent = kind === 'event';
+   const structuredDate = isEvent && event_date_label(page);
+   const eraDate = isEvent && !structuredDate && page.event_era ? page.event_time_note : '';
+   const date = structuredDate || eraDate; %>
 <article class="article entry-detail <%= kind %>-entry">
   <h1><%= page.title %></h1>
-  <div class="entry-body"><%- view.body %></div>
+  <% if (isEvent) { %>
+    <% if (date) { %><p class="entry-date"><%= date %><% if (page.event_time_uncertain === true) { %> · <%= __('event_time_uncertain_label') %><% } %></p><% } %>
+  <% if (page.event_summary) { %><p class="event-overview"><% for (const part of event_summary_parts(page)) { %><% if (part.target) { %><a href="<%= url_for('/' + part.target) %>"><%= part.text %></a><% } else { %><%= part.text %><% } %><% } %><%- view.references.citeBibliography(page.event_source || page.event_time_source,__('event_source_facts')) %></p><% } %>
+  <% } %>
+  <div class="entry-body"<% if (isEvent) { %> data-entry-source="<%= view.fallback %>"<% } %>><%- view.body %></div>
+  <% if (kind === 'worldview' && page.organization_members) { %>
+    <%- partial('_partials/organization-members', {references: view.references}) %>
+  <% } %>
+  <% if (isEvent) { %>
+  <% if ((page.event_time_note && !eraDate) || page.event_time_basis) { %>
+  <details class="event-time">
+    <summary><%= __('entry_time_evidence') %></summary>
+    <% if (page.event_time_note && !eraDate) { %><p><%= page.event_time_note %></p><% } %>
+    <% if (page.event_time_basis) { %><p><%= page.event_time_basis %></p><% } %>
+  </details>
+  <% } %>
+  <%- partial('_partials/event-navigation') %>
+  <% } %>
   <%- partial('_partials/wiki-related') %>
-  <%- partial('_partials/entry-sources',{view,kind}) %>
+  <%- partial('_partials/entry-sources',{kind, references: view.references, notes: view.notes}) %>
 </article>

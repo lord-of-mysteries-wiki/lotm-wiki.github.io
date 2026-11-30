@@ -68,6 +68,28 @@ test('partial chapter mentions do not consume neighboring prose or uncertainty',
   assert.equal(view.refs[0].source,'《诡秘之主》第七卷第17、22章');
 });
 
+test('combined fact citations keep support labels in source scopes without empty parentheses',()=>{
+  const source='《诡秘之主》第四卷第31章';
+  const profile_facts=['性别','身高','外貌','外貌与衣着'].map(label=>({label}));
+  const view=createCharacterReferences({profile_facts,content:`<h2>身份</h2><p>聚会所见。（性别、身高与外貌：${source}）</p>`});
+  assert.equal(view.body.replace(/<span hidden[^>]*><\/span>/g,''),'<h2>身份</h2><p>聚会所见。</p>');
+  assert.deepEqual([...view.refs[0].scopes],['身份：性别、身高与外貌']);
+  const infobox=view.text(`礼服（初见时）。（外貌与衣着：${source}）`,'信息栏：外貌');
+  assert.equal(infobox.replace(/<span hidden[^>]*><\/span>/g,''),'礼服（初见时）。');
+  assert.equal(view.refs.length,1);
+  assert.ok(view.refs[0].scopes.has('信息栏：外貌：外貌与衣着'));
+});
+
+test('unknown scope labels, incomplete citations and authored limits remain visible',()=>{
+  const profile_facts=[{label:'外貌'}];
+  const view=createCharacterReferences({profile_facts,content:'<p>外貌（自述：《诡秘之主》第四卷第31章）。（外貌：《诡秘之主》第四卷）（外貌：《诡秘之主》第四卷第31章；仅梦中）</p>'});
+  const visible=view.body.replace(/<span hidden[^>]*><\/span>/g,'');
+  assert.ok(visible.includes('自述'));
+  assert.ok(visible.includes('（外貌：《诡秘之主》第四卷）'));
+  assert.ok(visible.includes('仅梦中'));
+  assert.ok(!view.refs.some(ref=>[...ref.scopes].includes('人物资料：自述')));
+});
+
 test('qualified citation parentheses retain authored notes without orphaned separators',()=>{
   const a='《宿命之环》第五卷第96章',b='《诡秘之主》第一卷第9章';
   for (const [content,expected,sources] of [
@@ -287,7 +309,7 @@ test('nested bibliography scopes and internal links survive while unsupported ta
 
 test('real bibliography profiles have one shared list and retain their authored ranges',()=>{
   const fs=require('node:fs'),{marked}=require('marked');
-  for(const [name,scope] of [['“凝聚态”','身份与信仰、生平经历'],['西蒙','开篇、特里尔经历、身份与国籍']]) {
+  for(const [name,scope] of [['“凝聚态”','身份与信仰'],['西蒙','身份与外貌']]) {
     const text=fs.readFileSync(`source/characters/entries/${name}.md`,'utf8');
     const content=marked.parse(text.replace(/^---\n[\s\S]*?\n---\n/,''));
     const view=createCharacterReferences({character_profile:true,content});

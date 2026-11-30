@@ -122,7 +122,7 @@ for (const profile of m.profiles) {
     if (fact.value || ['所属组织','途径与序列'].includes(fact.label)) continue;
     const text=characterFactText(renderedPeople.get(profile.entry_id),fact);
     if (!text) continue;
-    const visible=DomUtils.textContent(parseDocument(factReferences({content:''}).text(text,'信息栏'))).replace(/\s+/g,'');
+    const visible=DomUtils.textContent(parseDocument(factReferences({content:'',profile_facts:profile.profile_facts}).text(text,'信息栏'))).replace(/\s+/g,'');
     assert.ok(String(rows.get(fact.label) || '').replace(/\s+/g,'').includes(visible),profile.entry_id+' 信息栏缺少直接属性: '+fact.label);
     directFacts++;
   }

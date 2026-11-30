@@ -1,8 +1,20 @@
-const {test} = require('node:test');
+const {test, after} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const {root,snapshot,changedFiles,checkPolicy} = require('../lib/architecture-guard');
+const os = require('node:os');
+const {execFileSync} = require('node:child_process');
+const guard = require('../lib/architecture-guard');
+const {validateCharacterDirectory} = require('../lib/content-model');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lotm-architecture-test-'));
+after(() => fs.rmSync(root, {recursive: true, force: true}));
+execFileSync('git', ['init', '--quiet'], {cwd: root});
+for (const dir of ['source/relationships', 'source/js', 'source/characters']) {
+  fs.mkdirSync(path.join(root, dir), {recursive: true});
+}
+const snapshot = () => guard.snapshot(root);
+const checkPolicy = () => guard.checkPolicy(root);
+const {changedFiles} = guard;
 // Temporary probes only; no existing user file is overwritten.
 function probe(file, content, run) {
   const absolute = path.join(root,file);
@@ -28,14 +40,13 @@ test('reject runtime references to a retired data source', () => {
 });
 
 test('reject retired character pages and newly invented alias stubs', () => {
-  const {loadModel}=require('../lib/content-model');
   const folder=path.join(root,'source/characters/aliases');
   assert.ok(!fs.existsSync(folder));
   fs.mkdirSync(folder);
   try {
     const retired=require('../architecture-policy.json').retiredFiles.find(file=>file.startsWith('source/characters/aliases/'));
     probe(retired,'---\ntitle: retired\n---\n',()=>assert.throws(checkPolicy,/已退役文件重新出现/));
-    probe('source/characters/aliases/new-alias-probe.md','---\ntitle: alias\n---\n',()=>assert.throws(loadModel,/不允许别名或兼容文档/));
+    probe('source/characters/aliases/new-alias-probe.md','---\ntitle: alias\n---\n',()=>assert.throws(() => validateCharacterDirectory(path.dirname(folder)),/不允许别名或兼容文档/));
   } finally { fs.rmdirSync(folder); }
 });
 

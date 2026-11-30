@@ -2,25 +2,6 @@ nav_label: 主导航
 explore_relationships: 探索角色关系网
 footer_note: 非官方同人站点
 related_timeline_events: 相关事件
-home_explore: 探索资料
-home_featured: 精选人物
-home_all_characters: 全部人物
-home_character_profile: 人物档案
-home_characters: 角色介绍
-home_characters_desc: 人物档案与身份经历
-home_relationships: 人物关系
-home_relationships_desc: 探索人物之间的关联
-home_power: 力量体系
-home_power_desc: 途径、序列与非凡力量
-home_timeline: 时间线
-home_timeline_desc: 故事事件与年代脉络
-home_artifacts: 非凡物品
-home_artifacts_desc: 封印物与神奇物品
-home_world: 世界观
-home_world_desc: 历史、国家与组织
-home_klein: 克莱恩·莫雷蒂
-home_audrey: 奥黛丽·霍尔
-home_lumian: 卢米安·李
 
 pathway_sequences: 序列导航
 
@@ -188,11 +169,12 @@ catalog_entries: "项词条"
 catalog_empty: "没有符合条件的词条。"
 catalog_open: "查看："
 catalog_back: "返回目录"
+page_breadcrumbs: "页面路径"
 catalog_breadcrumbs: "目录路径"
 catalog_unclassified: "未细分"
 catalog_unclassified_work: "作品未标明"
-catalog_ordinary: "所引时期为普通人"
-catalog_ordinary_inferred: "所引时期可能为普通人（推定）"
+catalog_ordinary: "普通人"
+catalog_ordinary_inferred: "普通人（推定）"
 catalog_unknown_pathway: "途径未明"
 catalog_inferred: "推定"
 catalog_group_sealed_0: "0 级"
@@ -246,3 +228,9 @@ character_relation_after: 晚于：
 character_relation_time_source: 时间出处：
 site_views_label: 本站累计浏览次数
 feedback_form_title: 填写并提交反馈
+calendar_month_clues: 日期未定 · 可能在本月发生
+pathway_sefirah: "源质"
+pathway_sequence_nine: "途径（序列 9）"
+pathway_high_name: "序列 0 / 常见高位名称"
+pathway_also_called: "（亦称%s）"
+pathway_primary_summary: "对应源质为%s，序列0为“%s”。"

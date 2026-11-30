@@ -15,6 +15,7 @@ function categoryColors(mode,key){return mode==='pathway'?{primary:currentPathwa
 const pathwayStyles=new WeakMap();
 function pathwayStyle(person){
  if(pathwayStyles.has(person))return pathwayStyles.get(person);
+ if(person.ordinaryStatus){const style={main:null,rings:[],core:null};pathwayStyles.set(person,style);return style;}
  const facts=pathways(person);
  const members=facts.filter(f=>f.relation==='member'&&!f.inferred);
  const marked=members.filter(f=>f.primary);
@@ -32,8 +33,10 @@ function personColor(p){return groupMode==='network'||groupMode==='pathway'?(cur
 function ringColor(key){
  return currentPathwayColor(key)||canvasTheme.label;
 }
-function pathwayStatus(p){return p.ordinaryInCitedPeriod?'所引时期为普通人':p.ordinaryInCitedPeriodInferred?'所引时期可能为普通人（推测）':'途径待核实'}
+function graphLabel(value){let label=String(value??'');while(/[（(][^（）()]*[）)]/.test(label))label=label.replace(/[（(][^（）()]*[）)]/g,'');return label.trim()}
+function pathwayStatus(p){return p.ordinaryStatus?'普通人':'途径待核实'}
 function pathwayDescription(p){
+ if(p.ordinaryStatus)return pathwayStatus(p);
  const {main,rings}=pathwayStyle(p);
  const parts=[];
  if(main)parts.push((rings.length?'主途径：':'途径：')+main.value);
@@ -46,7 +49,6 @@ function pathwayDescription(p){
   else if(fact.relation==='authority')parts.push('权柄／唯一性关联：'+fact.value);
   else if(fact.inferred&&!alternatives.some(stage=>stage.candidatePathways.includes(fact.value)))parts.push('推定途径：'+fact.value);
  }
- if(p.ordinaryInCitedPeriod||p.ordinaryInCitedPeriodInferred)parts.push(pathwayStatus(p));
  return parts.join(' · ')||pathwayStatus(p);
 }
 let expandedOrganization=null;
@@ -58,11 +60,10 @@ function renderPalette() {
  sizeLegend.title=mode==='pathway'?'按最后收录阶段的位阶计算；位阶待核实的人物使用最小星点':'按已收录的直接关系人数计算';
  legend.hidden=mode==='network';
  if(legend.hidden){legend.replaceChildren();return}
- const counts=new Map(), inferred=new Map();
+ const counts=new Map();
  for(const node of activeNodes()) {
   for(const key of groupKeys(node.p,mode)) {
    counts.set(key,(counts.get(key)||0)+1);
-   if(inferredGroup(node.p,mode,key)) inferred.set(key,(inferred.get(key)||0)+1);
   }
  }
  const items=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-CN'));
@@ -70,9 +71,8 @@ function renderPalette() {
   const clickable=mode==='organization'&&key!=='独立'&&!key.endsWith('待核实');
   const tag=clickable?'button':'span';
   const attributes=clickable?` type="button" aria-expanded="false" data-org="${esc(key)}"`:'';
-  const estimate=inferred.has(key)?`（含推定 ${inferred.get(key)}）`:'';
   const pair=categoryColors(mode,key);
-  return `<${tag}${attributes} class="palette-item" style="--swatch:${pair.primary}${mode==='pathway'?'':`;--swatch-accent:${pair.accent}`}"><i></i>${esc(key)} <small>${count}${estimate}</small></${tag}>`;
+  return `<${tag}${attributes} class="palette-item" style="--swatch:${pair.primary}${mode==='pathway'?'':`;--swatch-accent:${pair.accent}`}"><i></i>${esc(graphLabel(key))} <small>${count}</small></${tag}>`;
  });
  legend.dataset.mode=mode;
  legend.innerHTML=`<div class="palette-title">标签</div><div class="palette-list">${chips.join('')}</div>`;
@@ -86,7 +86,7 @@ function category(p,kind){if(kind==='pathway'){const value=pathway(p);return pat
 const isolatePreferences = new Map([['organization', true], ['nationality', true]]);
 const grouping=document.getElementById('group-mode');let groupMode='network',groupAnchors=new Map();
 function groupKey(p,mode){return category(p,mode)}
-function groupKeys(p,mode){if(mode==='organization'||mode==='nationality'){const values=(p.classificationEvidence||[]).filter(x=>x.kind===mode).map(x=>x.value);return values.length?[...new Set(values)]:[mode==='organization'?'组织待核实':'国籍待核实']}if(mode!=='pathway')return [groupKey(p,mode)];const values=pathways(p).filter(x=>x.relation==='member').map(x=>pathwayNames[x.value]||x.value);if(p.ordinaryInCitedPeriod||p.ordinaryInCitedPeriodInferred)values.push(pathwayStatus(p));return values.length?[...new Set(values)]:[pathwayStatus(p)]}
+function groupKeys(p,mode){if(mode==='organization'||mode==='nationality'){const values=(p.classificationEvidence||[]).filter(x=>x.kind===mode).map(x=>x.value);return values.length?[...new Set(values)]:[mode==='organization'?'组织待核实':'国籍待核实']}if(mode!=='pathway')return [groupKey(p,mode)];if(p.ordinaryStatus)return [];const values=pathways(p).filter(x=>x.relation==='member').map(x=>pathwayNames[x.value]||x.value);return values.length?[...new Set(values)]:[pathwayStatus(p)]}
 function layoutGroupKeys(person, mode) {
  return groupKeys(person, mode);
 }
@@ -96,7 +96,7 @@ function inferredGroup(person, kind, value) {
  return facts.length > 0 && facts.every(f => f.certainty === 'inferred');
 }
 function groupSummary(person, kind) {
- return groupKeys(person, kind).map(value => inferredGroup(person, kind, value) ? value + '（推定）' : value).join('、');
+ return groupKeys(person, kind).join('、');
 }
 function hubColor(key,mode){return categoryColors(mode,key.split(' · ')[0]).primary}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -106,6 +106,7 @@ const portraits=new Map();
 function portrait(p){if(!p.avatar)return null;if(!portraits.has(p.avatar)){const image=new Image();image.onload=requestDraw;image.onerror=requestDraw;image.src=p.avatar;portraits.set(p.avatar,image)}const image=portraits.get(p.avatar);return image.complete&&image.naturalWidth?image:null}
 // Use the last recorded period, including simultaneous pathways and demotions.
 function finalPathwayRank(person){
+ if(person.ordinaryStatus)return null;
  let best=null,startedPeriod=false;
  for(const stage of person.progression||[]){
   if(!stage.samePeriodAsPrevious)startedPeriod=false;
@@ -681,7 +682,7 @@ function drawHub(x,y,mode,color,accent){
  ctx.restore();
 }
 function nodeOrder(n){return n.p.id===hover?2:(n.p.id===a||n.p.id===b?1:0)}
-function shortLabel(p){const name=(p.short||p.name).split('·')[0];return Array.from(name).length>4?Array.from(name).slice(0,4).join('')+'…':name}
+function shortLabel(p){const name=graphLabel(p.short||p.name).split('·')[0];return Array.from(name).length>4?Array.from(name).slice(0,4).join('')+'…':name}
 function blendColor(from,to,t){const a=parseInt(from.slice(1),16),b=parseInt(to.slice(1),16),v=shift=>Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t);return '#'+[v(16),v(8),v(0)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function rgba(hex,alpha){const value=parseInt(hex.slice(1),16);return `rgba(${value>>16},${(value>>8)&255},${value&255},${alpha})`}
 let inspectedHub=null;
@@ -701,7 +702,7 @@ window.addEventListener('wiki-theme-change', () => {
 function draw(){
  const tip=document.getElementById('person-hover'),person=byId.get(hover);
  tip.hidden=!!drag||!person;
- if(person&&tip.textContent!==person.name)tip.textContent=person.name;
+ if(person&&tip.textContent!==graphLabel(person.name))tip.textContent=graphLabel(person.name);
  const labels=[];ctx.clearRect(0,0,width,height);const list=activeNodes(),focus=b||a,neighbors=new Set(focus?[focus,...edgesOf(focus).map(e=>other(e,focus))]:[]),q=search.value.trim().toLowerCase();
  if(layoutTransition){
   const {startDots,endDots,progress}=layoutTransition;
@@ -742,7 +743,7 @@ function draw(){
  }
  ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
  for(const label of labels.sort((a,b)=>Number(!!b.required)-Number(!!a.required)||b.priority-a.priority)){
-  const {x,y,r,text}=label,half=ctx.measureText(text).width/2+2,gap=r+4;
+  const {x,y,r}=label,text=graphLabel(label.text),half=ctx.measureText(text).width/2+2,gap=r+4;
   function fits(cx,top){
    return cx-half>=0&&cx+half<=width&&top>=0&&top+16<=height&&
     !obstacles.some(b=>cx-half<b.right&&cx+half>b.left&&top<b.bottom&&top+16>b.top);
@@ -757,7 +758,7 @@ function draw(){
  ctx.globalAlpha=1;
 }
 function avatar(p){return `<span class="avatar" style="border-color:${personColor(p)}" aria-hidden="true">${p.avatar?`<img src="${esc(p.avatar)}" alt="" onerror="this.remove()">`:esc(p.mark||p.short[0])}</span>`}
-function row(p,detail){return `<button class="person-row" data-id="${esc(p.id)}">${avatar(p)}<span class="row-copy"><strong>${esc(p.name)}</strong><small>${esc(detail||p.group)}</small></span><span class="arrow"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-next"></use></svg></span></button>`}
+function row(p,detail){return `<button class="person-row" data-id="${esc(p.id)}">${avatar(p)}<span class="row-copy"><strong>${esc(graphLabel(p.name))}</strong><small>${esc(detail||p.group)}</small></span><span class="arrow"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-next"></use></svg></span></button>`}
 function pathwayBadge(person){
  const {rings}=pathwayStyle(person);
  const primary=currentPathwayColor(pathwayStyle(person).core?.value)||canvasTheme.label;
@@ -777,7 +778,7 @@ function organizationNames(person) {
 }
 function matchesSearch(person, query) {
  const names = [person.name, person.short, person.alias, ...organizationNames(person)];
- if(person.ordinaryInCitedPeriod||person.ordinaryInCitedPeriodInferred)names.push(pathwayStatus(person));
+ if(person.ordinaryStatus)names.push(pathwayStatus(person));
  return names.some(name => name && name.toLowerCase().includes(query));
 }
 function searchResults(query) {
@@ -786,7 +787,7 @@ function searchResults(query) {
  const limit=members.length?results.length:60;
  const heading=members.length?`${esc(query)}成员`:'搜索结果';
  const rows=results.slice(0,limit).map(person=>{
-  if(!members.length) return row(person,person.alias||person.group);
+  if(!members.length) return row(person,graphLabel(person.alias)||person.group);
   const facts=person.classificationEvidence.filter(fact=>fact.kind==='organization'&&fact.value===query);
   const details=facts.map(fact=>fact.note||fact.unit||'').filter(Boolean);
   return row(person,details.join(' ')||query);
@@ -801,10 +802,10 @@ function renderRelationshipPaths(connection) {
  const {degrees,intermediaries,withinSixDegrees,paths,hasMorePaths}=connection;
  const status=withinSixDegrees?'六步内连通':'超过六步';
  const chains=paths.map(({personIds,segments})=>{
-  const names=personIds.map(id=>esc(byId.get(id).short)).join(' → ');
+  const names=personIds.map(id=>esc(graphLabel(byId.get(id).short))).join(' → ');
   if(degrees===1)return `<p class="detail-text">${names}</p>`;
   const steps=segments.map(({from,to,relations:records})=>{
-   const endpoints=`${esc(byId.get(from).short)} · ${esc(byId.get(to).short)}`;
+   const endpoints=`${esc(graphLabel(byId.get(from).short))} · ${esc(graphLabel(byId.get(to).short))}`;
    const evidence=records.map(record=>`<p class="detail-text">${esc(record.summary||'')}</p>${record.sourceHint?`<p class="source">${esc(record.sourceHint)}</p>`:''}`).join('');
    return `<li><strong>${endpoints}</strong>${evidence}</li>`;
   }).join('');
@@ -840,10 +841,10 @@ function render(){
  if(query){content.innerHTML=searchResults(query);return}
  if(!a){content.replaceChildren();return}
  const p=byId.get(a);
- if(!b){const rs=edgesOf(a);content.innerHTML=`<button class="back" data-action="reset"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回关系网</button><div class="profile">${avatar(p)}<div><h3>${esc(p.name)}</h3><p>${esc(p.group)}${p.alias?' · '+esc(p.alias):''}</p></div></div><p class="meta">字面提及 ${esc(p.mentions??'待统计')} 次。${esc(p.matchNote||'次数按名称字面匹配，可能存在歧义。')}</p>${classification(p)}${p.aliasSources?.length?`<details class="meta"><summary>查看别名出处</summary>${p.aliasSources.map(x=>`<p>${esc(x.alias)}：${esc(x.source)}</p>`).join('')}</details>`:''}<h3 class="section-label" style="margin-top:24px">已收录的关系 <span>${rs.length} 位</span></h3><div class="list">${relationshipList(a)||'<p class="empty">暂未收录该人物的关系。</p>'}</div><p class="more">选择另一位人物，查看他们之间的关系与出处。</p>`;return}
+ if(!b){const rs=edgesOf(a);content.innerHTML=`<button class="back" data-action="reset"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回关系网</button><div class="profile">${avatar(p)}<div><h3>${esc(graphLabel(p.name))}</h3><p>${esc(p.group)}${p.alias?' · '+esc(graphLabel(p.alias)):''}</p></div></div><p class="meta">字面提及 ${esc(p.mentions??'待统计')} 次。${esc(p.matchNote||'次数按名称字面匹配，可能存在歧义。')}</p>${classification(p)}${p.aliasSources?.length?`<details class="meta"><summary>查看别名出处</summary>${p.aliasSources.map(x=>`<p>${esc(x.alias)}：${esc(x.source)}</p>`).join('')}</details>`:''}<h3 class="section-label" style="margin-top:24px">已收录的关系 <span>${rs.length} 位</span></h3><div class="list">${relationshipList(a)||'<p class="empty">暂未收录该人物的关系。</p>'}</div><p class="more">选择另一位人物，查看他们之间的关系与出处。</p>`;return}
  const q=byId.get(b);
  const {connection,directRelations}=relationshipQuery.queryPair(a,b);
- content.innerHTML=`<button class="back" data-action="single"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回 ${esc(p.short)} 的关系</button><div class="profile">${avatar(p)}${avatar(q)}<div><h3>${esc(p.short)} × ${esc(q.short)}</h3><p>${esc(p.name)} · ${esc(q.name)}</p></div></div>${renderRelationshipPaths(connection)}${directRelations.map(rel=>`${rel.categories?.length?`<div class="tags">${categoryText(rel,a).split(' · ').map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:'<p class="meta">关系分类尚待核对。</p>'}${relationshipStages(rel)}`).join('')}`;
+ content.innerHTML=`<button class="back" data-action="single"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回 ${esc(graphLabel(p.short))} 的关系</button><div class="profile">${avatar(p)}${avatar(q)}<div><h3>${esc(graphLabel(p.short))} × ${esc(graphLabel(q.short))}</h3><p>${esc(graphLabel(p.name))} · ${esc(graphLabel(q.name))}</p></div></div>${renderRelationshipPaths(connection)}${directRelations.map(rel=>`${rel.categories?.length?`<div class="tags">${categoryText(rel,a).split(' · ').map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:'<p class="meta">关系分类尚待核对。</p>'}${relationshipStages(rel)}`).join('')}`;
 }
 function hitHub(x,y){
  let best=null,nearest=13;
