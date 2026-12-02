@@ -29,7 +29,12 @@ function pathwayStyle(person){
  return style;
 }
 function personAccent(p){return groupMode==='network'||groupMode==='pathway'?canvasTheme.label:categoryColors(groupMode,category(p,groupMode)).accent}
-function personColor(p){return groupMode==='network'||groupMode==='pathway'?(currentPathwayColor(pathwayStyle(p).core?.value)||(pathwayStyle(p).rings.length?(document.documentElement.dataset.theme==='day'?canvasTheme.surface:canvasTheme.label):neutralPair.primary)):categoryColors(groupMode,category(p,groupMode)).primary}
+function personColor(p){
+ if(groupMode==='pathway')return currentPathwayColor(nodeMap.get(p.id)?.peakRank?.pathways[0])||neutralPair.primary;
+ if(groupMode!=='network')return categoryColors(groupMode,category(p,groupMode)).primary;
+ const style=pathwayStyle(p);
+ return currentPathwayColor(style.core?.value)||(style.rings.length?(document.documentElement.dataset.theme==='day'?canvasTheme.surface:canvasTheme.label):neutralPair.primary);
+}
 function ringColor(key){
  return currentPathwayColor(key)||canvasTheme.label;
 }
@@ -56,8 +61,8 @@ function renderPalette() {
  const legend=document.getElementById('palette-legend');
  const mode=groupMode;
  const sizeLegend=document.getElementById('size-legend');
- sizeLegend.lastElementChild.textContent=mode==='pathway'?'最终位阶':'关系人数';
- sizeLegend.title=mode==='pathway'?'按最后收录阶段的位阶计算；位阶待核实的人物使用最小星点':'按已收录的直接关系人数计算';
+ sizeLegend.lastElementChild.textContent=mode==='pathway'?'历史最高序列':'关系人数';
+ sizeLegend.title=mode==='pathway'?'按本人达到过的最高序列确定大小，序列 0 最大。只知位阶范围时按已确认的下限显示，位阶未明时使用最小点。颜色表示达到该位阶的途径，并列时等分；未确认途径用灰色。':'按已收录的直接关系人数计算';
  legend.hidden=mode==='network';
  if(legend.hidden){legend.replaceChildren();return}
  const counts=new Map();
@@ -104,27 +109,38 @@ let a=null,b=null,hover=null,drag=null,panX=0,panY=0,zoom=.65,width=0,height=0,f
 const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const portraits=new Map();
 function portrait(p){if(!p.avatar)return null;if(!portraits.has(p.avatar)){const image=new Image();image.onload=requestDraw;image.onerror=requestDraw;image.src=p.avatar;portraits.set(p.avatar,image)}const image=portraits.get(p.avatar);return image.complete&&image.naturalWidth?image:null}
-// Use the last recorded period, including simultaneous pathways and demotions.
-function finalPathwayRank(person){
+// Lower sequence numbers indicate higher ranks. For a broad confirmed tier,
+// size by its lower bound without claiming a more precise sequence.
+function attainedSequenceLevel(stage){
+ if((stage.relation && stage.relation!=='member') || stage.scopeLabel==='计划中的途径')return null;
+ if(stage.sequenceCertainty==='inferred' || (stage.certainty==='inferred' && stage.sequenceCertainty!=='confirmed'))return null;
+ const label=stage.sequence||'';
+ if(/未完成|尝试|暂时保管/.test(label))return null;
+ const match=label.match(/^(?:序列|相当于序列|出生即相当于序列|恩赐：相当于序列|恢复至序列|再度晋升序列|失去序列1特性，以序列)([0-9])(?![0-9])/);
+ if(match)return Number(match[1]);
+ if(/^旧日(?:$|“)|^大地母神$|^成神$|^远古死神（|^恶魔君王（第二纪古神/.test(label))return 0;
+ if(/^天使之王/.test(label))return 1;
+ if(/^(普通)?天使/.test(label)&&!label.includes('推测'))return 2;
+ if(label==='“漩涡编织者”（恩赐）')return 3;
+ if(/^(半神|圣者)/.test(label))return 4;
+ if(/^中序列/.test(label))return 7;
+ if(/^低序列/.test(label))return 9;
+ return null;
+}
+function highestPathwayRank(person){
  if(person.ordinaryStatus)return null;
- let best=null,startedPeriod=false;
+ let highest=null;
+ const paths=new Set();
  for(const stage of person.progression||[]){
-  if(!stage.samePeriodAsPrevious)startedPeriod=false;
-  if(stage.relation==='authority'||stage.relation==='context'||(stage.certainty==='inferred' && stage.sequenceCertainty!=='confirmed')||stage.sequenceCertainty==='inferred')continue;
-  if(!startedPeriod){best=null;startedPeriod=true}
-  const label=stage.sequence||'';
-  const match=label.match(/^(?:序列|相当于序列|出生即相当于序列|恩赐：相当于序列|恢复至序列|再度晋升序列|失去序列1特性，以序列)([0-9])(?![0-9])/);
-  let level=null;
-  if(/未完成|尝试/.test(label))continue;
-  if(match)level=Number(match[1]);
-  else if(/^旧日“|^大地母神$|成神$|^远古死神（|^恶魔君王（第二纪古神/.test(label))level=0;
-  else if(/^天使之王/.test(label))level=1;
-  else if(/^(普通)?天使/.test(label)&&!label.includes('推测'))level=2;
-  else if(/^半神/.test(label))level=4;
-  else if(label==='“漩涡编织者”（恩赐）')level=3;
-  if(level!==null&&(!best||level<best.level))best={level,label};
+  const level=attainedSequenceLevel(stage);
+  if(level===null || (highest!==null && level>highest))continue;
+  if(level!==highest){
+   highest=level;
+   paths.clear();
+  }
+  if(stage.pathway && stage.certainty!=='inferred')paths.add(pathwayNames[stage.pathway]||stage.pathway);
  }
- return best;
+ return highest===null?null:{level:highest,pathways:[...paths].sort((a,b)=>a.localeCompare(b,'zh-CN'))};
 }
 const nodes=characters.map((p,i)=>{
  const angle=i*2.399963,rad=26*Math.sqrt(i);
@@ -134,7 +150,7 @@ const nodes=characters.map((p,i)=>{
  const fraction=weight/(1+weight);
  const displayRadius=2.2+4.8*fraction+1.5*fraction**3;
  const r=Math.min(22,8+14*Math.log1p(edgesOf(p.id).length)/Math.log1p(80));
- return {p,x:Math.cos(angle)*rad,y:Math.sin(angle)*rad,vx:0,vy:0,phase:angle,r,displayRadius,finalRank:finalPathwayRank(p)};
+ return {p,x:Math.cos(angle)*rad,y:Math.sin(angle)*rad,vx:0,vy:0,phase:angle,r,displayRadius,peakRank:highestPathwayRank(p)};
 });
 const nodeMap=new Map(nodes.map(n=>[n.p.id,n]));
 // Shared neighbours add evidence of a tightly connected local group; tags are
@@ -646,11 +662,24 @@ function edgeWeight(left,right){const scale=n=>Math.min(1,Math.log1p(Math.max(0,
 // Logarithmic scaling prevents very frequent characters from overwhelming the graph.
 function mentionGlow(p){const value=Number(p.mentions);return Number.isFinite(value)&&value>0?Math.min(1,Math.log1p(value)/Math.log1p(20000)):0}
 function nodeRadius(n){
- const target=groupMode==='pathway'?(n.finalRank?2.8+5.7*(9-n.finalRank.level)/9:2.2):n.displayRadius;
+ const target=groupMode==='pathway'?(n.peakRank?2.8+5.7*(9-n.peakRank.level)/9:2.2):n.displayRadius;
  const prior=layoutTransition?.colors.get(n.p.id);
  return prior?prior.radius+(target-prior.radius)*layoutTransition.progress:target;
 }
-function nodeRings(n){return groupMode==='network'||groupMode==='pathway'?pathwayStyle(n.p).rings:[]}
+function nodeRings(n){return groupMode==='network'?pathwayStyle(n.p).rings:[]}
+// Share the node face equally between pathways tied at the peak.
+function pathwayNodeFill(n,point,primary,prior){
+ const paths=n.peakRank?.pathways;
+ if(!paths || paths.length<2)return primary;
+ const fill=ctx.createConicGradient(-Math.PI/2,point.x,point.y);
+ paths.forEach((key,index)=>{
+  const target=currentPathwayColor(key)||neutralPair.primary;
+  const color=prior?blendColor(prior.primary,target,layoutTransition.progress):target;
+  fill.addColorStop(index/paths.length,color);
+  fill.addColorStop((index+1)/paths.length,color);
+ });
+ return fill;
+}
 function outerRadius(n){return nodeRadius(n)}
 function drawRings(n,p,r){
  const rings=nodeRings(n),span=2*Math.PI/rings.length;
@@ -726,8 +755,9 @@ function draw(){
   const prior=layoutTransition?.colors.get(n.p.id),primary=prior?blendColor(prior.primary,personColor(n.p),layoutTransition.progress):personColor(n.p),accent=prior?blendColor(prior.accent,personAccent(n.p),layoutTransition.progress):personAccent(n.p);
   {const frequency=mentionGlow(n.p),size=Math.min(30,r+3+frequency*12+(selected||hovered?6:0)),glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,size);glow.addColorStop(0,rgba(document.documentElement.dataset.theme==='day'||nodeRings(n).length?primary:accent,selected||hovered?.32:unknown?.045:.16));glow.addColorStop(1,rgba(accent,0));ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,size,0,Math.PI*2);ctx.fill()}
   if(rings.length)drawRings(n,p,radius);
-  if(!detail){ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=unknown?'rgba(157,171,194,.42)':primary;ctx.fill();if(!unknown&&document.documentElement.dataset.theme==='night'){ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.8,r*.32),0,Math.PI*2);ctx.fillStyle=accent;ctx.fill()}continue}
-  ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=primary;ctx.fill();ctx.strokeStyle=rgba(accent,.8);ctx.lineWidth=selected||hovered?.75:.5;if((groupMode==='pathway'||groupMode==='network')&&pathwayStyle(n.p).core?.inferred)ctx.setLineDash([3,2]);ctx.stroke();ctx.setLineDash([]);
+  const fill=groupMode==='pathway'?pathwayNodeFill(n,p,primary,prior):unknown&&!detail?'rgba(157,171,194,.42)':primary;
+  if(!detail){ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(!unknown&&document.documentElement.dataset.theme==='night'){ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.8,r*.32),0,Math.PI*2);ctx.fillStyle=accent;ctx.fill()}continue}
+  ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=rgba(accent,.8);ctx.lineWidth=selected||hovered?.75:.5;if(groupMode==='network'&&pathwayStyle(n.p).core?.inferred)ctx.setLineDash([3,2]);ctx.stroke();ctx.setLineDash([]);
   ctx.save();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1,r-1),0,Math.PI*2);ctx.clip();const image=portrait(n.p);if(image)ctx.drawImage(image,p.x-r,p.y-r,r*2,r*2);else{ctx.fillStyle=document.documentElement.dataset.theme==='day'?canvasTheme.surface:accent;ctx.beginPath();ctx.arc(p.x,p.y-r*.23,r*.31,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(p.x,p.y+r*.68,r*.58,r*.55,0,0,Math.PI*2);ctx.fill()}ctx.restore();
   ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=canvasTheme.label;labels.push({text:n.p.short||shortLabel(n.p),x:p.x,y:p.y,r:outerRadius(n),priority:lead?4:selected||hovered?3:0,alpha:ctx.globalAlpha});ctx.globalAlpha=1;
  }ctx.globalAlpha=1;
