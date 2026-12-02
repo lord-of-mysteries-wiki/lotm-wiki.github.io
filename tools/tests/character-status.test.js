@@ -28,13 +28,13 @@ test('ordinary people have no pathway hub or pathway colour, including unfulfill
   single('pathways'),single('pathwayStatus'),single('groupKeys'),
   script.slice(script.indexOf('function pathwayStyle('),script.indexOf('function personAccent(')),
   script.slice(script.indexOf('function pathwayDescription('),script.indexOf('let expandedOrganization=')),
-  script.slice(script.indexOf('function finalPathwayRank('),script.indexOf('const nodes=characters.map'))
+  script.slice(script.indexOf('function attainedSequenceLevel('),script.indexOf('const nodes=characters.map'))
  ].join('\n'),context);
  for(const status of ['confirmed','inferred']){
   const person={ordinaryStatus:status,classificationEvidence:[],progression:[{scopeLabel:'计划中的途径',candidatePathways:['药师']}]};
   assert.equal(context.groupKeys(person,'pathway').length,0);
   assert.equal(context.pathwayStyle(person).core,null);
-  assert.equal(context.finalPathwayRank({...person,progression:[{pathway:'仲裁人',relation:'ability',sequence:'序列5“惩戒骑士”'}]}),null);
+  assert.equal(context.highestPathwayRank({...person,progression:[{pathway:'仲裁人',relation:'ability',sequence:'序列5“惩戒骑士”'}]}),null);
   assert.equal(context.pathwayDescription(person),'普通人');
  }
  assert.deepEqual(Array.from(context.groupKeys({classificationEvidence:[{kind:'pathway',value:'占卜家'}]},'pathway')),['占卜家']);
