@@ -2,10 +2,10 @@
    const prefix = pathway ? 'pathway-source-' : 'character-source-';
    if (references.refs.length || notes) { %>
 <section class="<%= kind %>-sources<%= kind === 'character' ? '' : ' entry-sources' %>">
-  <h2<% if (pathway) { %> id="pathway-sources"<% } %>><%= __(pathway ? 'pathway_sources' : kind === 'character' ? 'character_sources' : 'event_sources') %></h2>
+  <h2<% if (pathway) { %> id="pathway-sources"<% } else if (kind === 'character') { %> id="character-sources"<% } %>><%= __(pathway ? 'pathway_sources' : kind === 'character' ? 'character_sources' : 'event_sources') %></h2>
   <ol>
     <% references.refs.forEach((ref, index) => { %>
-      <li id="<%= prefix %><%= index + 1 %>"><%- pathway ? ref.html : references.sourceHTML(ref.source) %><% if (pathway) { %><small><%= [...ref.scopes].join('；') %></small><% } else { %><span class="character-source-scopes"><%= [...ref.scopes].join('；') %></span><% } %></li>
+      <li id="<%= prefix %><%= index + 1 %>"><%- pathway ? ref.html : references.sourceHTML(ref.source) %><% if (pathway) { %><small><%= [...ref.scopes].join(page.lang === 'en' ? '; ' : '；') %></small><% } else { %><span class="character-source-scopes"><%= [...ref.scopes].join(page.lang === 'en' ? '; ' : '；') %></span><% } %></li>
     <% }); %>
   </ol>
   <% if (notes) { %><div class="entry-source-notes"><%- notes %></div><% } %>

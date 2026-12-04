@@ -2,7 +2,7 @@
 const context = catalog_context(page);
 let crumbs = [];
 if (context && !context.directory) {
-  crumbs = catalog_breadcrumbs(context).map(item => ({path: item.path, title: catalog_label(item)}));
+  crumbs = catalog_breadcrumbs(context).map(item => ({path: item.path, title: catalog_label(item, page.lang)}));
 } else if (!context) {
   const sourcePath = page.source || '';
   const parts = sourcePath.split('/');

@@ -1,4 +1,4 @@
-.character-profile { color: var(--ui-ink); max-width: 64rem; margin: 0 auto; container: character-profile / inline-size; }
+.character-profile { color: var(--ui-ink); container: character-profile / inline-size; }
 .character-profile__header { padding: 0 0 1.25rem; }
 .character-profile__header h1 { margin: .65rem 0 0; color: var(--ui-ink); font-weight: 600; }
 .character-profile__alias { margin: .4rem 0 0; color: var(--ui-muted); font-size: var(--text-compact); }
@@ -8,6 +8,7 @@
 .character-profile__facts h2 { margin: 0 0 .75rem; }
 .character-profile__facts dl { margin: 0; }
 .character-profile__facts dl > div { display: grid; grid-template-columns: 5em minmax(0, 1fr); align-items: baseline; gap: .85rem; padding-block: .4rem; font-size: var(--text-compact); }
+html:lang(en) .character-profile__facts dl > div { grid-template-columns: minmax(7.5rem, 34%) minmax(0, 1fr); gap: .75rem; }
 .character-profile__facts dt { min-width: 0; color: var(--ui-muted); font: inherit; font-family: var(--font-ui); line-height: 1.65; overflow-wrap: anywhere; }
 .character-profile__facts dd { min-width: 0; margin: 0; font-size: inherit; line-height: 1.65; overflow-wrap: anywhere; }
 .character-profile__facts .character-profile__fact-list { margin: 0; padding: 0; list-style: none; }

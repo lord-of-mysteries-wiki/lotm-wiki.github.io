@@ -2,7 +2,7 @@
 // Generate review candidates only; never edit wiki pages.
 const fs = require('fs');
 const path = require('path');
-const {pageReviewId, reviewKey, destinationKey: normalize} = require('./lib/wiki-link-review');
+const {pageReviewSection, pageReviewId, reviewKey, destinationKey: normalize} = require('./lib/wiki-link-review');
 const frontMatter = require('hexo-front-matter');
 const eventSummaryParts = require('../themes/lotm/lib/event-summary-parts');
 const {isBriefEvent} = require('./lib/event-presentation');
@@ -18,9 +18,7 @@ const pages = files(source).sort().map(file => {
   const data = frontMatter.parse(raw);
   const rel = path.relative(source, file).split(path.sep).join('/');
   const url = String(data.permalink || rel.replace(/index\.md$/, '').replace(/\.md$/, '.html'));
-  const parts = rel.split('/');
-  const section = parts.length === 1 ? 'site' : parts.slice(0, parts[0] === 'worldview' ? 2 : 1).join('/');
-  const reviewId = pageReviewId(data, section);
+  const reviewId = pageReviewId(data, pageReviewSection(rel));
   const body = data._content || '';
   const lines = body.split(/\r?\n/);
   const sourceLines = raw.split(/\r?\n/);

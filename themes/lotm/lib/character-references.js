@@ -124,7 +124,7 @@ function shortCharacterSource(source) {
   return shortEventSource({event_source:String(source || '')});
 }
 function createCharacterReferences(page, sourceLabel='来源', initialScope='人物资料') {
-  const refs=[];
+  const refs=(page.localized_references || []).map(ref => ({...ref, scopes: new Set(ref.scopes), backlinks: [...ref.backlinks]}));
   const factLabels=new Set((page.profile_facts||[]).map(fact=>String(fact.label||'').trim()).filter(Boolean));
   function add(source,scope){
     source=String(source||'').trim();

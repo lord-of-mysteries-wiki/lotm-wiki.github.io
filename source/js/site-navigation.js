@@ -2,10 +2,10 @@
 (() => {
   const items = [
     { icon: 'world', path: 'worldview/', zh: '世界观', en: 'World', also: ['creatures/'] },
-    { icon: 'power', path: 'power/', zh: '力量体系', en: 'Power System', also: ['worldview/pathways/'] },
+    { icon: 'power', path: 'power/', zh: '力量体系', en: 'Power System', enShort: 'Powers', also: ['worldview/pathways/'] },
     { icon: 'person', path: 'characters/', zh: '角色介绍', en: 'Characters' },
-    { icon: 'relations', path: 'relationships/', zh: '人物关系', en: 'Relationships' },
-    { icon: 'artifacts', path: 'artifacts/', zh: '非凡物品', en: 'Extraordinary Items' },
+    { icon: 'relations', path: 'relationships/', zh: '人物关系', en: 'Character Relationships', enShort: 'Connections' },
+    { icon: 'artifacts', path: 'artifacts/', zh: '非凡物品', en: 'Extraordinary Items', enShort: 'Items' },
     { icon: 'time', path: 'timeline/', zh: '时间线', en: 'Timeline' },
     { icon: 'feedback', path: 'feedback/', zh: '反馈', en: 'Feedback', right: true },
     { icon: 'about', path: 'about/', zh: '关于', en: 'About' }

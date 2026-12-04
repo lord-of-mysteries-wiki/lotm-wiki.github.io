@@ -38,7 +38,10 @@ function buildPathwayView(page, sequences, sourceLabel = '来源') {
         continue;
       }
       if (title === '概览') {
-        html = html.replace(/^\s*<p><strong>[\s\S]*?<\/p>/, '');
+        html = html.replace(/^\s*<p><strong>[\s\S]*?<\/p>/, paragraph => {
+          const followingText = /<\/strong>是[^<。]+。([\s\S]*?)<\/p>$/.exec(paragraph)?.[1].trim();
+          return followingText ? '<p>' + followingText + '</p>' : '';
+        });
         title = '';
       }
       if (/^(具体能力待核实。|仪式要求待核实。)$/.test(text(html))) continue;
@@ -87,4 +90,61 @@ function summarizeScopes(scopes) {
   }
   return others;
 }
-module.exports = { buildPathwayView, summarizeScopes };
+
+function translatePathwayView(view, pathway, sequences, labels) {
+  const translatedSequences = view.sequences.map(canonical => {
+    const translated = sequences.get(Number(canonical.level));
+    if (!translated) throw new Error('Missing translation for Sequence ' + canonical.level);
+    const sections = chunks(translated.html);
+    const translatedHeadings = sections.filter(section => section.title).map(section => section.title);
+    const expected = [...canonical.html.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => labels.get(match[1]));
+    if (expected.length !== translatedHeadings.length || expected.some((label, index) => label !== translatedHeadings[index])) {
+      throw new Error('Sequence ' + canonical.level + ' translated sections do not match the canonical scopes');
+    }
+    const inlineCitations = [...canonical.html.matchAll(/<a class="pathway-citation" href="#(pathway-source-\d+)".*?<\/a>/g)];
+    if (inlineCitations.length) {
+      const sourceAlias = /^\s*<p>(又[称名]|别名|古称)[^<]*<a class="pathway-citation"/.exec(canonical.html);
+      const translatedAlias = sourceAlias?.[1] === '古称'
+        ? /^\s*<p>Known in antiquity as [^<]+<\/p>/
+        : /^\s*<p>Also known as [^<]+<\/p>/;
+      if (inlineCitations.length !== 1 || !sourceAlias || !translatedAlias.test(sections[0].body)) {
+        throw new Error('Inline pathway citations need reviewed anchors for Sequence ' + canonical.level);
+      }
+      const anchor = inlineCitations[0][1];
+      const sourceNumber = anchor.slice('pathway-source-'.length);
+      sections[0].body = sections[0].body.replace('</p>',
+        ` <a class="pathway-citation" href="#${anchor}" aria-label="Source ${sourceNumber}">[${sourceNumber}]</a></p>`);
+    }
+    return {
+      level: canonical.level,
+      name: translated.name,
+      html: sections.map(({ title, body }) => title ? '<h3>' + title + '</h3>' + body : body).join('\n')
+    };
+  });
+  if ([view.intro, view.tail].some(html => html.includes('pathway-citation'))) {
+    throw new Error('The pathway overview needs reviewed citation anchors');
+  }
+  const [intro, ...tail] = chunks(pathway.html);
+  const overviewHeadings = chunks(view.tail).filter(section => section.title);
+  if (overviewHeadings.length !== tail.length
+      || overviewHeadings.some(({ title }, index) => labels.get(title) !== tail[index].title)) {
+    throw new Error('Translated pathway overview sections do not match the canonical scopes');
+  }
+  const references = view.references.map(ref => ({
+    html: ref.html,
+    scopes: ref.scopes.map(scope => {
+      const match = /^序列([\d至、]+)：(.+)$/.exec(scope);
+      if (!match) return labels.get(scope) || scope;
+      const sequence = match[1].replace(/至/g, '–').replace(/、/g, ', ');
+      return 'Sequence ' + sequence + ' · ' + (labels.get(match[2]) || match[2]);
+    })
+  }));
+  return {
+    title: pathway.name,
+    intro: intro.body,
+    sequences: translatedSequences,
+    tail: tail.map(({ title, body }) => '<h2>' + title + '</h2>' + body).join('\n'),
+    references
+  };
+}
+module.exports = { buildPathwayView, summarizeScopes, translatePathwayView };

@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ejs = require('ejs');
+const I18n = require('hexo-i18n');
+const yaml = require('js-yaml');
 const model = require('../lib/content-model').loadModel();
 const helpers = new Map();
 const filters = new Map();
@@ -20,23 +22,26 @@ new Function('hexo', 'require', fs.readFileSync(script, 'utf8'))(hexo, name => {
 filters.get('before_generate')();
 const profileScript = path.resolve('themes/lotm/scripts/character-profile.js');
 new Function('hexo', 'require', fs.readFileSync(profileScript, 'utf8'))(hexo, require('node:module').createRequire(profileScript));
+const localizedScript = path.resolve('themes/lotm/scripts/localized-characters.js');
+new Function('hexo', 'require', fs.readFileSync(localizedScript, 'utf8'))(hexo, require('node:module').createRequire(localizedScript));
+const i18n = new I18n({languages: ['zh-CN']});
+i18n.set('zh-CN', yaml.load(fs.readFileSync('themes/lotm/languages/zh-CN.yml', 'utf8')));
 const organizationContext = {site: {pages: {toArray: () => [{title: '贝利亚家族', path: 'worldview/organizations/贝利亚家族/index.html'}]}}};
 const template = fs.readFileSync('themes/lotm/layout/_partials/character-profile.ejs', 'utf8');
+function renderProfile(page, overrides = {}) {
+  const context = {...organizationContext, page: {lang: 'zh-CN', ...page}, __: i18n.__('zh-CN')};
+  const boundHelpers = Object.fromEntries([...helpers].map(([key, helper]) => [key, helper.bind(context)]));
+  return ejs.render(template, {
+    ...context, ...boundHelpers,
+    url_for: value => '/lotm-wiki.github.io' + value,
+    partial: () => '',
+    ...overrides
+  });
+}
 function render(name) {
   const profile = model.profiles.find(profile => path.basename(profile.source, '.md') === name);
   assert.ok(profile, name);
-  return ejs.render(template, {
-    page: {...profile, content: ''},
-    character_pathways: helpers.get('character_pathways'),
-    character_profile_facts: helpers.get('character_profile_facts'),
-    character_body_sections: require('../../themes/lotm/lib/character-records').splitCharacterBody,
-    character_reference_view: () => ({body: '', text: value => value, cite: () => ''}),
-    character_has_section: () => false,
-    character_organization_pages: (...args) => helpers.get('character_organization_pages').call(organizationContext, ...args),
-    url_for: value => '/lotm-wiki.github.io' + value,
-    partial: () => '',
-    __: key => ({character_pathway: '途径', character_inferred_suffix: '（推定）'})[key] || key
-  });
+  return renderProfile({...profile, content: ''});
 }
 test('infobox retains inferred pathway qualification from the shared directory', () => {
   assert.doesNotMatch(render('克雷斯泰·塞西玛'), /<dt>途径<\/dt>/);
@@ -75,13 +80,7 @@ test('shared infobox lists complete affiliations and links long body facts witho
     graph_classifications:{organization:[{value:longName,unit:'地方教区',source:'《诡秘之主》第一卷第9章',certainty:'inferred'},{value:'塔罗会',source:'《诡秘之主》第一卷第5章'}]},
     content:`<p>导语。</p><h2 id="早年经历">早年经历</h2><p>${longBody}（《诡秘之主》第一卷第9章）</p>`};
   const refs=createCharacterReferences(page);
-  const html=ejs.render(template,{page,
-    character_reference_view:()=>refs,character_pathways:()=>[],
-    character_profile_facts:helpers.get('character_profile_facts'),
-    character_has_section:helpers.get('character_has_section'),character_fact_text:helpers.get('character_fact_text'),
-    character_body_sections:require('../../themes/lotm/lib/character-records').splitCharacterBody,
-    character_organization_pages:(...args)=>helpers.get('character_organization_pages').call(organizationContext,...args),
-    url_for:value=>'/lotm-wiki.github.io'+value,partial:()=>'',__:key=>({character_inferred_suffix:'（推定）'})[key]||key});
+  const html=renderProfile(page,{character_reference_view:()=>refs,character_pathways:()=>[]});
   const dom=parseDocument(html),box=DomUtils.findOne(n=>n.attribs?.class==='character-profile__facts',dom.children,true);
   const items=DomUtils.findAll(n=>n.name==='li',box.children);
   assert.equal(items.length,2);

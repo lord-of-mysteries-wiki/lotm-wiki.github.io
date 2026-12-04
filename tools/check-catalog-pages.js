@@ -2,10 +2,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {parseDocument,DomUtils}=require('htmlparser2');
 const {selectEntries,catalogResults}=require('../source/js/catalog');
+const {loadModel}=require('./lib/content-model');
 const classes=(node,name)=>(node.attribs?.class||'').split(/\s+/).includes(name);
 let pages=0,links=0;
-for(const owner of ['worldview','characters','artifacts']){
- const data=JSON.parse(fs.readFileSync('public/catalog-data/'+owner+'.json','utf8'));
+for(const index of ['worldview','characters','artifacts','en-characters']){
+ const data=JSON.parse(fs.readFileSync('public/catalog-data/'+index+'.json','utf8'));
+ const owner = data.id;
  const expected=new Map([[data.path,{count:data.entries.length}]]);
  for(const branch of data.branches){expected.set(branch.path,{branch,count:selectEntries(data,branch.id).length});for(const group of branch.groups)expected.set(group.path,{branch,group:group.id,count:selectEntries(data,branch.id,group.id).length});}
  for(const [route,view]of expected){
@@ -33,3 +35,72 @@ for(const owner of ['worldview','characters','artifacts']){
  }
 }
 console.log(`目录生成校验通过：${pages} 个目录页、${links} 个正式词条链接，当前分类全部列出、无分页、无重复词条，返回上下文及子路径有效。`);
+
+const zh = JSON.parse(fs.readFileSync('public/catalog-data/characters.json','utf8'));
+const en = JSON.parse(fs.readFileSync('public/catalog-data/en-characters.json','utf8'));
+const chineseEntries = new Map(zh.entries.map(entry => [entry.id, entry]));
+const root = '/lotm-wiki.github.io/';
+const klein = en.entries.find(entry => entry.id === 'klein');
+assert.deepEqual(new Set(en.entries.map(entry => entry.id)), new Set(chineseEntries.keys()));
+assert.equal(en.entries.length, zh.entries.length);
+for (const entry of en.entries) {
+ const source = chineseEntries.get(entry.id);
+ assert.deepEqual(entry.works, source.works);
+ assert.equal(entry.mentions, source.mentions);
+ assert.equal(entry.order, source.order);
+ assert.deepEqual(entry.memberships.map(group => [group.branch, group.group]), source.memberships.map(group => [group.branch, group.group]));
+ if (entry.id !== klein.id) {
+  assert.equal(entry.url, source.url);
+  assert.equal(entry.language, 'zh-CN');
+ }
+}
+for (const query of ['Klein Moretti', '克莱恩·莫雷蒂', '周明瑞', 'Sherlock Moriarty']) {
+ for (const data of [zh, en]) {
+  const view = catalogResults(data, data.branches.find(branch => branch.id === 'all'), {q:query});
+  assert.equal(view.groups.flatMap(group => group.entries).filter(entry => entry.id === klein.id).length, 1, query);
+ }
+}
+
+const canonicalKlein = chineseEntries.get(klein.id);
+function parseRoute(route) {
+ return parseDocument(fs.readFileSync(path.join('public', route, route.endsWith('/') ? 'index.html' : ''), 'utf8'));
+}
+function find(dom, predicate) { return DomUtils.findOne(predicate, dom.children); }
+function decodedHref(href) { return decodeURIComponent(href).replace(/index\.html$/, ''); }
+const chineseDoc = parseRoute(canonicalKlein.url);
+const englishDoc = parseRoute(klein.url);
+const allIds = dom => new Set(DomUtils.findAll(node => node.attribs?.id, dom.children).map(node => node.attribs.id));
+const sourceKlein = loadModel().profiles.find(person => person.entry_id === klein.id);
+const sourcePage = require('hexo-front-matter').parse(fs.readFileSync(path.join('source', sourceKlein.source), 'utf8'));
+const chineseIds = allIds(chineseDoc);
+const englishIds = allIds(englishDoc);
+for (const [dom, language] of [[englishDoc, 'en'], [chineseDoc, 'zh-CN']]) {
+ assert.equal(find(dom, node => node.name === 'html').attribs.lang, language);
+ const alt = DomUtils.findAll(node => node.name === 'link' && node.attribs.rel === 'alternate', dom.children);
+ assert.deepEqual(alt.map(node => [node.attribs.hreflang, decodedHref(node.attribs.href)]),
+  [['zh-CN', root + decodedHref(canonicalKlein.url)], ['en', root + klein.url]]);
+ const toggle = find(dom, node => Object.hasOwn(node.attribs || {}, 'data-language-switch'));
+ const counterpart = language === 'en' ? canonicalKlein : klein;
+ assert.equal(decodedHref(toggle.attribs.href), root + decodedHref(counterpart.url));
+ for (const [key, value] of Object.entries(JSON.parse(toggle.attribs['data-sections']))) {
+  assert.ok((language === 'en' ? englishIds : chineseIds).has(key), key);
+  assert.ok((language === 'en' ? chineseIds : englishIds).has(value), value);
+ }
+ const rows = id => DomUtils.findAll(node => node.name === 'td' && node.parent.children.filter(child => child.name === 'td')[0] === node,
+  find(dom, node => node.attribs?.id === id).children);
+ assert.equal(rows('progression').length, sourcePage.graph_profile.progression.filter(stage => !stage.relation || stage.relation === 'member').length);
+ assert.equal(rows('relationships').length, sourcePage.profile_featured_relations.length);
+ assert.ok(find(dom, node => node.attribs?.id === 'character-sources'));
+}
+const paths = new Map();
+for (const link of DomUtils.findAll(node => node.name === 'a', find(englishDoc, node => classes(node,'character-profile')).children)) {
+ const href = link.attribs.href;
+ if (!href) continue;
+ const url = new URL(href, 'https://wiki.invalid' + root + klein.url);
+ if (url.origin !== 'https://wiki.invalid' || !url.pathname.startsWith(root)) continue;
+ const route = decodeURIComponent(url.pathname.slice(root.length));
+ if (!paths.has(route)) paths.set(route, allIds(parseRoute(route)));
+ if (url.hash) assert.ok(paths.get(route).has(decodeURIComponent(url.hash.slice(1))), href);
+ if (route !== klein.url && !route.startsWith('en/')) assert.equal(link.attribs.hreflang, 'zh-CN', href);
+}
+console.log('双语角色校验通过：目录计数、跨语检索、正式地址、切换锚点、晋升表、主要关系及来源。');

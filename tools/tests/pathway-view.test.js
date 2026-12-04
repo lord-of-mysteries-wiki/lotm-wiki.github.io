@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {buildPathwayView,summarizeScopes} = require('../../themes/lotm/lib/pathway-view');
+const {buildPathwayView,summarizeScopes,translatePathwayView} = require('../../themes/lotm/lib/pathway-view');
 const citation = '<a href="https://mp.weixin.qq.com/s/example">作者，日期《原文》</a>（补充设定）。';
 const sequence = n => ({'sequence-level':n,'sequence-name':'名称'+n,content:`<h2>概览</h2><p><strong>名称</strong>是序列。</p><p>古称保留。（来源：${citation}）</p><h2>魔药配方</h2><ul><li>材料：9克；可替代但不混用。</li></ul><h2>晋升仪式条件</h2><p>作者此篇未列出该序列的晋升仪式。</p><h2>来源与待补资料</h2><ul><li><strong>魔药配方、晋升仪式条件</strong>：${citation}</li></ul>`});
 const v=buildPathwayView({content:'<h2>概览</h2><p>概览事实。</p>'},[sequence(9),sequence(8)]);
@@ -15,6 +15,42 @@ console.log('pathway source scope, deduplication, qualifications and novel chapt
 const loose = buildPathwayView({content:''}, [{'sequence-level':9,'sequence-name':'占卜家',content:'<h2>来源与待补资料</h2><ul><li><p><strong>魔药配方</strong>：《诡秘之主》第一卷第31章。</p></li><li><p><strong>能力</strong>：《诡秘之主》第一卷第29章。</p></li></ul>'}]);
 assert.ok(loose.references[0].scopes.includes('序列9：魔药配方'));
 assert.equal(loose.references[0].html,'《诡秘之主》第一卷第31章。');
+
+{
+  const contents = '<h2>概览</h2><p><strong>水手</strong>是序列 9。</p>'
+    + '<p>古称“海眷者”。（来源：' + citation + '）</p><h2>能力</h2><p>水中活动能力增强。</p>';
+  const canonical = buildPathwayView({content: ''}, [
+    {'sequence-level': 9, 'sequence-name': '水手', content: contents}
+  ]);
+  const labels = new Map([['能力', 'Abilities'], ['名称与别名', 'Names and aliases']]);
+  const translate = alias => translatePathwayView(canonical, {name: 'Sailor Pathway', html: ''}, new Map([
+    [9, {name: 'Sailor', html: '<p>' + alias + '</p><h2>Abilities</h2><p>Swim with ease.</p>'}]
+  ]), labels);
+  const translated = translate('Known in antiquity as the Sea-blessed.');
+  assert.match(translated.sequences[0].html, /Sea-blessed\. <a class="pathway-citation" href="#pathway-source-1"/);
+  assert.deepEqual(translated.references[0].scopes, ['Sequence 9 · Names and aliases']);
+  assert.throws(() => translate('Also known as the Sea-blessed.'), /reviewed anchors/);
+}
+
+{
+  const contents = '<h2>概览</h2><p><strong>水银之蛇</strong>是怪物途径的序列 1。又称命运之蛇。（来源：'
+    + citation + '）</p><h2>能力</h2><p>可以重启。</p>';
+  const canonical = buildPathwayView({content: ''}, [
+    {'sequence-level': 1, 'sequence-name': '水银之蛇', content: contents}
+  ]);
+  assert.match(canonical.sequences[0].html, /^<p>又称命运之蛇。<a class="pathway-citation"/);
+  assert.deepEqual(canonical.references[0].scopes, ['序列1：名称与别名']);
+}
+
+{
+  const canonical = buildPathwayView({content: '<p>途径概览。</p><h2>序列 3 及以上人物</h2><p>阿里安娜。</p>'}, []);
+  const labels = new Map([['序列 3 及以上人物', 'Beyonders at Sequence 3 and above']]);
+  const translate = html => translatePathwayView(canonical, {name: 'Sleepless Pathway', html}, new Map(), labels);
+  const result = translate('<p>Pathway overview.</p><h2>Beyonders at Sequence 3 and above</h2><p>Arianna.</p>');
+  assert.equal(result.intro, '<p>Pathway overview.</p>');
+  assert.equal(result.tail, '<h2>Beyonders at Sequence 3 and above</h2><p>Arianna.</p>');
+  assert.throws(() => translate('<p>Pathway overview.</p>'), /overview sections do not match/);
+}
 
 // Exercise the actual shared helper/filter and template, including escaped text.
 {

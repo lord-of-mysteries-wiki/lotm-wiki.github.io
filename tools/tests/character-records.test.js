@@ -2,11 +2,24 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {splitCharacterBody, characterRelationRows, progressionRows} = require('../../themes/lotm/lib/character-records');
+const {relationTranslationRevision} = require('../../themes/lotm/lib/localized-character');
 const {validateCharacterSource} = require('../lib/content-model');
 const fs = require('node:fs');
 const ejs = require('ejs');
 const {createRelationChronology} = require('../lib/relationship-chronology');
 const withChronology = model => ({...model, relationChronology:createRelationChronology({events:model.events || [],relations:model.relations})});
+
+test('relationship translations require review when categories or direction change', () => {
+  const relation = {
+    a: 'pupil', b: 'teacher', categories: ['上下级', '相识'], tags: ['师生'], direction: {上下级: 'a-to-b'}
+  };
+  const row = {label: '师生', description: '两人在大学相识。', source: '第一卷第1章'};
+  const revision = relationTranslationRevision(relation, row);
+  assert.notEqual(relationTranslationRevision({...relation, categories: ['上下级', '敌对']}, row), revision);
+  assert.notEqual(relationTranslationRevision({...relation, direction: {上下级: 'b-to-a'}}, row), revision);
+  assert.notEqual(relationTranslationRevision(relation, {...row, description: '两人后来共同任教。'}), revision);
+  assert.equal(relationTranslationRevision(relation, {...row, source: '第一卷第2章'}), revision);
+});
 
 test('shared record migration accepts booleans and rejects a quoted false switch', () => {
   for (const value of [true, false]) assert.doesNotThrow(() => validateCharacterSource({character_record_tables:value}));
@@ -78,12 +91,13 @@ test('relations reuse both endpoints and preserve directional roles', () => {
   assert.equal(characterRelationRows(model,'teacher')[0].label,'师生');
 });
 
-test('preferences preserve coverage without inventing chronology for unlocated relations', () => {
+test('featured relationships filter the profile view without changing chronology or full coverage', () => {
   const model=withChronology({profiles:['a','b','c'].map(entry_id=>({entry_id,title:entry_id})),relations:[
     {id:'r1',a:'a',b:'b',categories:['同事'],summary:'曾共同办案。',sourceHint:'来源一'},
     {id:'r2',a:'c',b:'a',categories:['亲情'],summary:'共同生活。',sourceHint:'来源二'}]});
   assert.equal(characterRelationRows(model,'a').length,2);
-  assert.deepEqual(characterRelationRows(model,'a',['c']).map(row=>row.person.entry_id),['b','c']);
+  assert.deepEqual(characterRelationRows(model,'a',['c']).map(row=>row.person.entry_id),['c']);
+  assert.deepEqual(characterRelationRows(model,'a',['c','b']).map(row=>row.person.entry_id),['b','c']);
   assert.ok(characterRelationRows(model,'a').every(row=>row.groupStatus==='unknown'));
   assert.equal(characterRelationRows(model,'b')[0].person.entry_id,'a');
 });

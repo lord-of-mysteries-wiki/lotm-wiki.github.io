@@ -123,6 +123,10 @@ catalog_artifacts: "非凡物品"
 catalog_overview: "总览"
 catalog_all: "全部词条"
 catalog_all_characters: "全部角色"
+catalog_character_tab_all: "全部"
+catalog_character_tab_organizations: "组织"
+catalog_character_tab_pathways: "途径"
+catalog_character_back: "返回角色目录"
 catalog_countries: "国家与地区"
 catalog_organizations: "组织与势力"
 catalog_creatures: "非凡生物"
@@ -234,3 +238,38 @@ pathway_sequence_nine: "途径（序列 9）"
 pathway_high_name: "序列 0 / 常见高位名称"
 pathway_also_called: "（亦称%s）"
 pathway_primary_summary: "对应源质为%s，序列0为“%s”。"
+
+site_title: 诡秘之主WIKI
+site_title_short: 诡秘
+language_switch: 切换到英文
+language_chinese: 中文
+language_chinese_short: 中文
+character_works: 所属作品
+character_list_separator: '、'
+character_unit: '（%s）'
+character_overview_scope: 人物资料
+character_read_section: 查看章节
+character_time_unknown: 时期未定
+character_time_relative: 相对阶段
+character_fact:
+  途径与序列: 途径与序列
+  所属组织: 所属组织
+  籍贯: 籍贯
+  家庭: 家庭
+  教育: 教育
+  原身生日: 原身生日
+  原身年龄: 原身年龄
+  原身相貌: 原身相貌
+  周明瑞相貌: 周明瑞相貌
+  身高: 身高
+  行事方式: 行事方式
+  饮食偏好: 饮食偏好
+  信仰身份: 信仰身份
+character_unit_name:
+  值夜者: 值夜者
+  人造死神派: 人造死神派
+
+organization_name:
+  廷根市占卜俱乐部: 廷根市占卜俱乐部
+  克拉格俱乐部: 克拉格俱乐部
+  鲁恩慈善助学基金: 鲁恩慈善助学基金

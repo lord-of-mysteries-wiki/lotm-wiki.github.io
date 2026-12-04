@@ -1,5 +1,5 @@
-/* One reading width and hierarchy for directory pages and entry navigation. */
-.catalog-nav,.catalog-directory{box-sizing:border-box;max-width:52rem;margin-left:auto;margin-right:auto;min-width:0}
+/* Directory navigation and content share the page container. */
+.catalog-nav,.catalog-directory{min-width:0}
 .catalog-nav{position:sticky;top:0;z-index:30;background:var(--ui-page);border-bottom:1px solid var(--ui-hover);margin-bottom:1.6rem;display:flex;align-items:center;gap:1rem;font:400 var(--text-ui)/1.5 var(--font-ui)}
 .catalog-nav[hidden]{display:none}
 .catalog-nav nav{display:flex;gap:1.5rem;overflow-x:auto;min-width:0;scrollbar-width:thin;flex:1}

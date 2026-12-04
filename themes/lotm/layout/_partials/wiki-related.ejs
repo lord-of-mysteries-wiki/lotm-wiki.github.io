@@ -1,10 +1,13 @@
-<% const related=wiki_related(page); if(related.length) { %>
+<% const related=wiki_related(page.localized_from ? {...page, path: page.localized_from} : page); if(related.length) { %>
 <section class="wiki-related" aria-label="<%= __('wiki_related') %>">
 <h2><%= __('wiki_related') %></h2>
 <div class="wiki-related__groups">
 <% for(const group of related) { %><section class="wiki-related__group">
 <h3><%= __('wiki_related_'+group.type) %>（<%= group.items.length %>）</h3>
-<ul><% for(const entry of group.items){ %><li><a href="<%= url_for('/'+entry.url) %>"><%= entry.title %></a><small><%= __('wiki_related_'+entry.direction) %></small></li><% } %></ul>
+<ul><% for(const entry of group.items){
+  const href = url_for('/' + entry.url);
+  const link = page.lang === 'en' ? localized_character_link(href, page.path) : {href};
+%><li><a href="<%= link.href %>"<% if (link.language === 'zh-CN') { %> hreflang="zh-CN" data-language-fallback="<%= __('language_chinese_short') %>"<% } %>><%= link.title || entry.title %></a><small><%= __('wiki_related_'+entry.direction) %></small></li><% } %></ul>
 </section><% } %>
 </div></section>
 <% } %>

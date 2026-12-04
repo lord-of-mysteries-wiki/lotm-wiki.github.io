@@ -1,0 +1,8 @@
+---
+translation_of: "artifacts/entries/色欲人格面具.md"
+source_revision: "8d4611870fd4590a13bc67cb74f128da6f67ddcf64589e92d70129cc3503e7bc"
+---
+
+Lust is one of the seven persona masks used by the council of the [Psychology Alchemists](../../../worldview/organizations/心理炼金会/). It was worn by Mr. Lust. The mask is gray-white, cold, and illusory. Its eyes sit low, level with the middle of the nose, as though peering upward. The masks take their names from the scripture of the Creator of the Third Epoch. (*Lord of Mysteries*, vol. 7, chs. 51–52.)
+
+The mask is bound to certain beliefs of its wearer, who can summon it from the surrounding sea of collective subconsciousness by thought. While the council used the masks, a member could enter Eden, the city of the mind, by putting on their own mask with at least two other humans nearby. A mask carried out of the city could affect the wearer’s state of mind and personality, requiring them to counter its influence with their own powers. (*Lord of Mysteries*, vol. 7, ch. 53.)

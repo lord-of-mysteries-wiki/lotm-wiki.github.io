@@ -1,10 +1,27 @@
+<% const english = page.lang === 'en';
+   const siteTitle = english ? __('site_title') : config.title;
+   const languagePair = character_language_pair(page);
+   const current = site_navigation_current(english ? page.path.replace(/^en\//, '') : page.path); %>
 <nav class="site-nav" aria-label="<%= __('nav_label') %>" data-site-navigation data-day="<%= __('theme_day') %>" data-night="<%= __('theme_night') %>">
-  <a class="site-title" href="<%= url_for('/') %>" aria-label="<%= config.title %>"><span class="site-title-full"><%= config.title %></span><span class="site-title-short" aria-hidden="true">诡秘</span></a>
+  <a class="site-title" href="<%= url_for('/') %>" aria-label="<%= siteTitle %>"><span class="site-title-full"><%= siteTitle %></span><span class="site-title-short" aria-hidden="true"><%= __('site_title_short') %></span></a>
   <div class="nav-links">
-    <% const english = String(page.lang || config.language || '').startsWith('en');
-       const current = site_navigation_current(page.path); %>
-    <% for (const item of site_navigation_items()) { const label = english ? item.en : item.zh; %>
-      <a href="<%= url_for('/' + item.path) %>"<% if (item === current) { %> aria-current="page"<% } %><% if (item.right) { %> class="nav-link-right"<% } %> aria-label="<%= label %>" title="<%= label %>"><span class="nav-icon" aria-hidden="true"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-<%= item.icon %>"></use></svg></span><span class="nav-label"><%= label %></span></a>
+    <% for (const item of site_navigation_items()) { const label = english ? item.en : item.zh;
+       const shortLabel = english ? item.enShort || label : label;
+       const accessibleLabel = label.includes(shortLabel) ? label : shortLabel + ' (' + label + ')';
+       const localPath = english && item.path === 'characters/' ? 'en/' + item.path : item.path;
+       const fallback = english && localPath === item.path;
+       const tooltip = fallback ? label + ' (' + __('language_chinese') + ')' : label; %>
+      <a href="<%= url_for('/' + localPath) %>"<% if (fallback) { %> hreflang="zh-CN"<% } %><% if (item === current) { %> aria-current="page"<% } %><% if (item.right) { %> class="nav-link-right"<% } %> aria-label="<%= accessibleLabel %>" title="<%= tooltip %>"><span class="nav-icon" aria-hidden="true"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-<%= item.icon %>"></use></svg></span><span class="nav-label"><%= shortLabel %></span></a>
     <% } %>
   </div>
+  <% if (languagePair) {
+    const target = english ? 'zh-CN' : 'en';
+    const targetPath = english ? languagePair.zh : languagePair.en;
+    const directoryRoot = localized_character_catalog_root(page.lang);
+    const targetRoot = localized_character_catalog_root(target); %>
+  <a class="site-language" href="<%= url_for('/' + targetPath) %>" hreflang="<%= target %>" lang="<%= target %>"
+     aria-label="<%= __('language_switch') %>" data-language-switch
+     data-directory-root="<%= url_for('/' + directoryRoot) %>" data-target-root="<%= url_for('/' + targetRoot) %>"
+     data-sections="<%= JSON.stringify(english ? Object.fromEntries(Object.entries(languagePair.sections).map(([key,value])=>[value,key])) : languagePair.sections) %>"><%= english ? '中文' : 'EN' %></a>
+  <% } %>
 </nav>

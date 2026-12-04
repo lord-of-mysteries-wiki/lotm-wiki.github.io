@@ -1,5 +1,10 @@
 const path = require('node:path');
 
+function pageReviewSection(relative) {
+  const parts = relative.split('/');
+  return parts.length === 1 ? 'site' : parts.slice(0, parts[0] === 'worldview' ? 2 : 1).join('/');
+}
+
 function pageReviewId(data, section) {
   if (data.entry_id) return 'entry:' + data.entry_id;
   if (data.pathway && data['sequence-level'] !== undefined) {
@@ -22,4 +27,4 @@ function destinationKey(value) {
   return route + (sequence ? '#' + sequence[0] : '');
 }
 
-module.exports = {pageReviewId, reviewKey, destinationKey};
+module.exports = {pageReviewSection, pageReviewId, reviewKey, destinationKey};

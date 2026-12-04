@@ -123,6 +123,10 @@ catalog_artifacts: "Extraordinary items"
 catalog_overview: "Overview"
 catalog_all: "All entries"
 catalog_all_characters: "All characters"
+catalog_character_tab_all: "All"
+catalog_character_tab_organizations: "Organizations"
+catalog_character_tab_pathways: "Pathways"
+catalog_character_back: "Back to Characters"
 catalog_countries: "Countries and regions"
 catalog_organizations: "Organizations"
 catalog_creatures: "Creatures"
@@ -203,7 +207,7 @@ timeline_depth_year: "By year"
 timeline_depth_all: "Expand all"
 timeline_month_label: "Month %s"
 timeline_phase_before: "Before the story"
-timeline_phase_lotm: "Lord of the Mysteries"
+timeline_phase_lotm: "Lord of Mysteries"
 timeline_phase_coi: "Circle of Inevitability"
 calendar_count_label: " events"
 catalog_history_era: "Epoch {era}"
@@ -234,3 +238,42 @@ pathway_sequence_nine: "Pathway (Sequence 9)"
 pathway_high_name: "Sequence 0 / common name"
 pathway_also_called: " (also called %s)"
 pathway_primary_summary: " corresponds to %s. Its Sequence 0 is %s."
+
+site_title: Lord of Mysteries Wiki
+site_title_short: LoM Wiki
+language_switch: Switch to Chinese
+language_chinese: Chinese
+language_chinese_short: ZH
+character_works: Books
+character_list_separator: ', '
+character_unit: ' (%s)'
+character_overview_scope: Overview
+character_read_section: See section
+character_time_unknown: Date unknown
+character_time_relative: Relative chronology
+character_fact:
+  途径与序列: Pathway
+  所属组织: Organizations
+  籍贯: Hometown
+  家庭: Family
+  教育: Education
+  原身生日: Original birth date
+  原身年龄: Original age
+  原身相貌: The original Klein
+  周明瑞相貌: Zhou Mingrui’s appearance
+  身高: Height
+  行事方式: Conduct
+  饮食偏好: Preferences
+  信仰身份: Religious affiliations
+character_unit_name:
+  值夜者: Nighthawks
+  人造死神派: Artificial Death faction
+
+organization_name:
+  廷根市占卜俱乐部: Tingen Divination Club
+  克拉格俱乐部: Cragg Club
+  鲁恩慈善助学基金: Loen Poverty Education Fund
+
+character_fact_prefix:
+  原身生日: Date of birth of the original Klein
+  原身年龄: Age of the original Klein
