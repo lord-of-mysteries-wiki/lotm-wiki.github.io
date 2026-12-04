@@ -6,7 +6,14 @@
   <% if (page.feedback_page) { %><script defer src="<%= url_for('/js/feedback-frame.js') %>"></script><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/svg+xml" href="<%= url_for('/favicon.svg') %>">
-  <title><%= page.title ? page.title + ' | ' + config.title : config.title %></title>
+  <% const siteTitle = page.lang === 'en' ? __('site_title') : config.title;
+     const languagePair = character_language_pair(page); %>
+  <title><%= page.title ? page.title + ' | ' + siteTitle : siteTitle %></title>
+  <% if (languagePair) { %>
+  <link rel="alternate" hreflang="zh-CN" href="<%= url_for('/' + languagePair.zh) %>">
+  <link rel="alternate" hreflang="en" href="<%= url_for('/' + languagePair.en) %>">
+  <script defer src="<%= url_for('/js/language-switch.js') %>"></script>
+  <% } %>
   <% if(page.home){ %><link rel="stylesheet" href="<%= url_for('/css/styles.css?v=inferred-borders-11') %>"><% } else { %><%- css('css/styles') %><% } %>
   <% if (page.relationship_graph) { %>
   <link rel="stylesheet" href="<%= url_for('/relationships/graph.css') %>?v=2">

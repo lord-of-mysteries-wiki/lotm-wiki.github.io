@@ -5,16 +5,20 @@ const path = require('path');
 const fm = require('hexo-front-matter');
 const { Lexer } = require('marked');
 const { execFileSync } = require('child_process');
+const { pageReviewSection, pageReviewId, reviewKey } = require('./lib/wiki-link-review');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'source');
 const apply = process.argv.includes('--apply');
 const staged = process.argv.includes('--check-staged');
 if (apply && staged) throw new Error('--apply 和 --check-staged 不能同时使用');
+const git = (...args) => execFileSync('git', args, { cwd: root });
+const rejectionFile = 'tools/wiki-link-rejections.json';
+const rejectionData = staged ? git('show', ':' + rejectionFile).toString('utf8') : fs.readFileSync(path.join(root, rejectionFile), 'utf8');
+const rejections = new Set(JSON.parse(rejectionData).map(reviewKey));
 const files = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith('.md') ? [path.join(dir, e.name)] : []);
 let stagedFiles = new Set();
 let inputFiles;
 if (staged) {
-  const git = (...args) => execFileSync('git', args, { cwd: root });
   const tracked = git('ls-files', '--cached', '-z', '--', 'source/').toString('utf8').split('\0').filter(x => x.endsWith('.md'));
   stagedFiles = new Set(git('diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', '--', 'source/').toString('utf8').split('\0').filter(Boolean));
   const input = tracked.map(name => `:${name}\n`).join('');
@@ -35,8 +39,12 @@ const pages = inputFiles.map(({file, raw}) => {
   const data = fm.parse(raw);
   const relative = path.relative(source, file).split(path.sep).join('/');
   const url = String(data.permalink || relative.replace(/index\.md$/, '').replace(/\.md$/, '.html'));
-  return { file, raw, data, relative, url };
+  const reviewId = pageReviewId(data, pageReviewSection(relative));
+  return { file, raw, data, relative, url, reviewId };
 });
+function isRejected(page, term, target, excerpt) {
+  return rejections.has(reviewKey({source: page.reviewId, term, targets: [target.reviewId], excerpt}));
+}
 const sequences = new Map(), pathways = new Map(), people = new Map(), organizations = new Map(), countries = new Map(), artifacts = new Map(), creatures = new Map();
 const nonArtifactTitles = new Set(pages.filter(p => /^(characters\/entries|worldview\/(?:pathways|organizations|countries))\//.test(p.relative)).map(p => String(p.data.title || '').trim().replace(/^[“「『]|[”」』]$/g, '')));
 function addArtifact(term, page) {
@@ -226,6 +234,7 @@ for (const page of pages) {
         const targets = level === undefined ? (artifactTargets || others) : sequences.get(`${level}\0${name}`);
         if (!targets || targets.length !== 1) return whole;
         const target = targets[0];
+        if (isRejected(page, level === undefined ? artifactName : name, target, line)) return whole;
         const normalized = path.posix.normalize(target.url.split('#')[0]).replace(/\/$/, '');
         if (target.file === page.file || target.url === ownPagePath || (!organizations.has(whole) && already.has(normalized))) return whole;
         const [targetPath, fragment] = target.url.split('#');
@@ -240,6 +249,7 @@ for (const page of pages) {
   }).join('');
   if (page.data.timeline_event && page.data.event_summary) {
     const summary = String(page.data.event_summary);
+    const summaryLine = head.split(/\r?\n/).find(line => /^event_summary:/.test(line)) || '';
     const links = [...(page.data.event_summary_links || [])];
     let added = 0;
     for (const match of summary.matchAll(re)) {
@@ -251,6 +261,7 @@ for (const page of pages) {
         : (sequences.get(`${level}\0${name}`) || []);
       const unique = [...new Set(candidates)];
       if (unique.length !== 1 || unique[0].file === page.file) continue;
+      if (isRejected(page, label, unique[0], summaryLine)) continue;
       if (people.has(whole) && /^(?:[·\p{Script=Han}]*·|家族|途径|陵墓)/u.test(summary.slice(match.index + whole.length))) continue;
       if (links.some(link => link.text.includes(label) || label.includes(link.text) || link.target === unique[0].url)) continue;
       links.push({text: label, target: unique[0].url}); added++;

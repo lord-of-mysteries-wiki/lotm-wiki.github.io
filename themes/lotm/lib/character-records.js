@@ -3,12 +3,12 @@ const {stripHTML, unescapeHTML} = require('hexo-util');
 const {shortCharacterSource} = require('./character-references');
 
 // Insert shared advancement after introductory attributes, before honorifics or life events.
-function splitCharacterBody(html) {
+function splitCharacterBody(html, canonicalHeadings = {}) {
   const lead = String(html || '').match(/^\s*<p(?:\s[^>]*)?>[\s\S]*?<\/p>/i)?.[0] || '';
   const body = String(html || '').slice(lead.length);
   const headings = [...body.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)];
   const attribute = [
-    '基本资料','(?:公开|主要)?身份','原身','姓名','原名','本名','化名','称号','称呼','称谓','别名',
+    '基本资料','身份与起源','(?:公开|主要)?身份','原身','姓名','原名','本名','化名','称号','称呼','称谓','别名',
     '外貌','外貌伪装','形貌','外形','形态','形象','肖像','躯体','性格','性别','种族','年龄','寿命','生日','生日纪念','国籍',
     '所属组织','组织归属','所属作品','信仰','侍奉者','宗教地位','途径','途径候选','序列',
     '非凡能力','恩赐能力','个人能力','能力','能力来源','能力线索','力量','同期力量','代行者力量','权柄','象征','认知',
@@ -22,7 +22,8 @@ function splitCharacterBody(html) {
     // Event headings need not use the literal word “生平”. Only an opening
     // attribute section belongs before advancement; unknown topics stay with
     // the narrative rather than moving an entire life history above the table.
-    return !attributes.test(title) && !/^契约伙伴[^：]+$/u.test(title);
+    const canonical = canonicalHeadings[title] || title;
+    return !attributes.test(canonical) && !/^契约伙伴[^：]+$/u.test(canonical);
   });
   const boundary = heading ? heading.index : headings.length ? body.length : 0;
   return {lead, prelude: body.slice(0, boundary), narrative: body.slice(boundary)};
@@ -46,7 +47,11 @@ function characterRelationRows(model, currentId, preferredIds = []) {
   const projection=model.relationChronology;
   if (!projection) throw new Error('缺少共享关系时间投影');
   return (projection.people[currentId] || []).flatMap(group => {
-    const rows=group.relation_ids.map(id => {
+    const rows=group.relation_ids.filter(id => {
+      if (!preferredIds.length) return true;
+      const relation = records.get(id);
+      return preferredIds.includes(relation.a === currentId ? relation.b : relation.a);
+    }).map(id => {
       const relation=records.get(id), view=projection.byRelation[id];
       const person=profiles.get(relation.a===currentId ? relation.b : relation.a);
       if (!person) throw new Error(`人物关系缺少正式档案：${relation.id}`);
@@ -56,7 +61,7 @@ function characterRelationRows(model, currentId, preferredIds = []) {
         sourceHint:view.sourceHint,time:representative?.time || {label:'时期未定',status:'unknown'},
         stages:view.groups, groupLabel:group.label, groupStatus:group.status};
     });
-    // Keep the shared partial-order projection. Preferred IDs must not reverse
+    // Keep the shared partial-order projection. Filtering must not reverse
     // a proven constraint inside an otherwise incomparable component.
     return rows.map((row,index)=>({...row,groupStart:index===0}));
   });

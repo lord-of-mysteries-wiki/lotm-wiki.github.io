@@ -121,13 +121,16 @@ test('time evidence links reach formal events and referenced relationship pairs'
 });
 const {characterRelationRows}=load('themes/lotm/lib/character-records.js');
 const fixture={profiles:[{entry_id:'a',title:'甲',path:'a/'},{entry_id:'b',title:'乙',path:'b/'},{entry_id:'c',title:'丙',path:'c/'}],relations:[rel('r',[stage('first','e1'),stage('last','e2')]),rel('s',[stage('other','e2')],'a','c')],events:[ev('e1','1349-09-09'),ev('e2','1349-10-09')]};fixture.relationChronology=build(fixture);
-test('both page directions and preference cannot override proven order',()=>{
- const a=characterRelationRows(fixture,'a',['c']),b=characterRelationRows(fixture,'b');assert.equal(a[0].person.entry_id,'b');assert.equal(a[0].label,'上级');assert.equal(b[0].label,'下属');assert.deepEqual(a[0].stages,b[0].stages);
+test('featured relations filter rows without changing proven order or reciprocal evidence',()=>{
+ const a=characterRelationRows(fixture,'a',['c','b']),b=characterRelationRows(fixture,'b');
+ assert.deepEqual(a.map(row=>row.person.entry_id),['b','c']);
+ assert.deepEqual(characterRelationRows(fixture,'a',['c']).map(row=>row.person.entry_id),['c']);
+ assert.equal(a[0].label,'上级');assert.equal(b[0].label,'下属');assert.deepEqual(a[0].stages,b[0].stages);
 });
 test('shared table keeps three columns and collects all fact/time sources',()=>{
  const ejs=require(path.join(root,'node_modules/ejs'));const {createCharacterReferences}=load('themes/lotm/lib/character-references.js');const refs=createCharacterReferences({content:''});
  const file=draftRoot?path.join(draftRoot,'themes/lotm/layout/_partials/character-relations.ejs'):path.join(root,'themes/lotm/layout/_partials/character-relations.ejs');
- const html=ejs.render(fs.readFileSync(file,'utf8'),{page:{entry_id:'a'},character_relation_rows:id=>characterRelationRows(fixture,id),references:refs,__:(key)=>key,url_for:s=>'/lotm-wiki.github.io'+s});
+ const html=ejs.render(fs.readFileSync(file,'utf8'),{page:{entry_id:'a',lang:'zh-CN'},character_relation_rows:id=>characterRelationRows(fixture,id),localized_character_link:href=>({href}),references:refs,__:(key)=>key,url_for:s=>'/lotm-wiki.github.io'+s});
  assert.equal((html.match(/scope="col"/g)||[]).length,3);assert(html.includes('全部')||html.includes('character_relation_stages'));assert(html.includes('交集 last'));assert(refs.refs.some(r=>r.source.includes('第1章')));assert(refs.refs.some(r=>r.source.includes('第2章')));assert(refs.refs.some(r=>r.source.includes('第3章')));assert(html.includes('/lotm-wiki.github.io/b/'));
  assert(html.includes('href="/lotm-wiki.github.io/timeline/e1/"'));
 });

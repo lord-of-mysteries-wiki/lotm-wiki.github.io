@@ -18,7 +18,7 @@ hexo.extend.helper.register('character_organization_pages', function (names, cla
 
 const {createCharacterReferences} = require('../lib/character-references');
 hexo.extend.helper.register('character_reference_view', function(page) {
-  return createCharacterReferences(page,this.__('character_sources'));
+  return createCharacterReferences(page,this.__('character_sources'),this.__('character_overview_scope'));
 });
 
 hexo.extend.helper.register('character_fact_text', characterFactText);

@@ -1,4 +1,5 @@
-<% const stages = character_progression_rows(page.graph_profile?.progression || []);
+<% const progression = page.graph_profile?.progression || [];
+   const stages = page.lang === 'en' ? localized_character_progression(progression) : character_progression_rows(progression);
    const promotions = stages.filter(stage => !stage.relation || stage.relation === 'member');
    const authorities = stages.filter(stage => stage.relation && stage.relation !== 'member'); %>
 <% if (stages.length) { %>
@@ -6,7 +7,7 @@
 <h2 id="progression-title"><%= __('character_progression') %></h2>
 <% if (promotions.length) { %><table><thead><tr><th scope="col"><%= __('character_rank') %></th><th scope="col"><%= __('character_sequence_name') %></th><th scope="col"><%= __('character_chapters') %></th></tr></thead><tbody>
 <% for (const stage of promotions) { %>
-<tr><td><%= stage.rank %><% if (stage.samePeriodAsPrevious) { %> · <%= __('character_same_period') %><% } %></td><td><% if (stage.pathway) { %><%= stage.pathway %><%= stage.pathwayInferred && !stage.sequenceInferred ? __('character_inferred_suffix') : '' %><% if (stage.name) { %> · <% } %><% } %><%= stage.name %><%= stage.sequenceInferred ? __('character_inferred_suffix') : '' %></td><td><%= stage.sourceLabel %><%- references.cite(stage.source,__('character_progression') + '：' + stage.sequence) %></td></tr>
+<tr><td><%= stage.rank %><% if (stage.samePeriodAsPrevious) { %> · <%= __('character_same_period') %><% } %></td><td><% if (stage.pathway) { %><%= stage.pathway %><%= stage.pathwayInferred && !stage.sequenceInferred ? __('character_inferred_suffix') : '' %><% if (stage.name) { %> · <% } %><% } %><%= stage.name %><%= stage.sequenceInferred ? __('character_inferred_suffix') : '' %></td><td><%= stage.sourceLabel %><%- references.cite(stage.source,__('character_progression') + ' · ' + stage.sequence) %></td></tr>
 <% } %>
 </tbody></table><% } %>
 <% if (authorities.length) { %><h3><%= __('character_authorities') %></h3><ul>

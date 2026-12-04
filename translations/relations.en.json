@@ -1,0 +1,47 @@
+{
+  "relation-0007": {
+    "source_revision": "c70dceddcff494a01abfea779c0a79c80899df11c97cbea7e0d34f4f6edf05ed",
+    "label": "Teacher and student",
+    "description": "The original Klein attended Azik’s history lectures and left notes that Zhou Mingrui later read."
+  },
+  "relation-0008": {
+    "source_revision": "900203d093c7d7b0ec7061623837a25d37a3d18b65d563e0ce991d384e8c9743",
+    "label": "Brothers",
+    "description": "Benson looked after his younger siblings and lived with Klein and Melissa in Tingen."
+  },
+  "relation-0017": {
+    "source_revision": "2d52e87dde071050ba276f047a3503832fe4b0252a86b2c445dd50a0a513ebe7",
+    "label": "Adversaries and allies",
+    "description": "Amon took Klein through the Forsaken Land of the Gods. Klein planned ahead and tried to break free of his control."
+  },
+  "relation-0001": {
+    "source_revision": "87c192232e0d3b928591f28943608ab64c80179871ebe860d821cee2d0a97a2e",
+    "label": "Tarot Club allies",
+    "description": "Klein drew Audrey and Alger above the gray fog. They chose the code names Justice and the Hanged Man and agreed to meet the Fool regularly."
+  },
+  "relation-0002": {
+    "source_revision": "42d08f27e81ea11c31f32faf71a45a52fe65bad0953fdab5a847682cce6d5ffd",
+    "label": "Subordinate",
+    "description": "Alger and Audrey were brought to the gathering above the gray fog and established contact with the Fool."
+  },
+  "relation-0307": {
+    "source_revision": "2346d0d9516a435f9e8d0d507dcae9bb14e0d6443fbad75e95fa56d5117a761d",
+    "label": "Ally and recipient of his faith",
+    "description": "When Klein entered the world, Amanises indirectly influenced Sefirah Castle and redirected the Beyonder characteristic that accompanied him to the Forsaken Land of the Gods."
+  },
+  "relation-0005": {
+    "source_revision": "0a942dc1a82edb363ca06e0aab19891ceed6f23e0250bfe731bb6d5e5543b0e4",
+    "label": "Superior",
+    "description": "Dunn explained how the Nighthawks worked and invited Klein to join them."
+  },
+  "relation-0006": {
+    "source_revision": "aeb4a607f0745225c7daf3e6e1ccd09518ed51c7a4973b3386d118a0d8b06c99",
+    "label": "Colleagues and friends",
+    "description": "Leonard and Klein served together in the Tingen Nighthawks."
+  },
+  "relation-0009": {
+    "source_revision": "3e4a4efe6aec84ca85c8f9ae5f18deb778aaf33b3fc8f5b8015061667fed35a9",
+    "label": "Brother and sister",
+    "description": "Melissa is Klein’s younger sister."
+  }
+}

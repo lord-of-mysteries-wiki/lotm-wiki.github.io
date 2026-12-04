@@ -24,7 +24,7 @@
          const groupTitle = membership.label || owner?.groups.find(candidate => candidate.id === membership.group)?.title || '';
          return (owner?.title || '') + ' ' + groupTitle;
        });
-       return [entry.title, entry.aliases, ...entry.works, ...groups].join(' ').toLocaleLowerCase().includes(query);
+       return [entry.title, entry.aliases, ...entry.works, ...(entry.searchTerms || []), ...groups].join(' ').toLocaleLowerCase().includes(query);
      });
    }
 
@@ -58,7 +58,7 @@
    return {count: items.length, groups};
  }
 
- function renderCatalogResults(view, {label, href, openLabel, emptyLabel}) {
+ function renderCatalogResults(view, {label, href, openLabel, emptyLabel, fallbackLabel}) {
    const replacements = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
    const escape = value => String(value).replace(/[&<>"']/g, ch => replacements[ch]);
    function card(entry) {
@@ -67,7 +67,8 @@
      const content = entry.displayNumber
        ? '<span class="artifact-number">' + escape(entry.displayNumber) + '</span>' + name
        : '<span>' + escape(entry.title) + '</span>';
-     return '<a href="' + escape(href(entry)) + '" title="' + title + '">' + content + '</a>';
+     const fallback = entry.language ? ' hreflang="' + escape(entry.language) + '" data-language-fallback="' + escape(fallbackLabel) + '"' : '';
+     return '<a href="' + escape(href(entry)) + '" title="' + title + '"' + fallback + '>' + content + '</a>';
    }
    if (!view.count) return '<p>' + escape(emptyLabel) + '</p>';
    return view.groups.map(({definition, entries}) => {
@@ -118,13 +119,17 @@
     let context = {branch: nav.dataset.branch || 'all', group: nav.dataset.group || ''};
     if (from) {
       const target = new URL(from, location.href);
-      const parsed = route(target);
-      if (target.origin === location.origin && (path(target) === path(url(data.path)) || parsed.branch !== 'overview')) {
+      const currentRoot = url(data.path);
+      const alternateRoot = nav.dataset.alternateDirectory;
+      const parsedTarget = alternateRoot && target.pathname.startsWith(alternateRoot)
+        ? new URL(target.pathname.slice(alternateRoot.length), currentRoot) : target;
+      const parsed = route(parsedTarget);
+      if (target.origin === location.origin && (path(parsedTarget) === path(currentRoot) || parsed.branch !== 'overview')) {
         if (parsed.branch !== context.branch || parsed.group !== context.group) updateBreadcrumbs(parsed);
         context = parsed;
         const back = nav.querySelector('[data-catalog-back]');
         back.href = target.pathname + target.search;
-        back.title = t('catalog_back');
+        back.title = back.getAttribute('aria-label') || t('catalog_back');
       }
     }
     const activePath = url(branchById(context.branch)?.path || data.path);
@@ -140,7 +145,7 @@
   function state(){const current=new URL(location.href),base=route(current);return {group:base.group,q:current.searchParams.get('q')||'',work:current.searchParams.get('work')||'',sort:current.searchParams.get('sort')||defaultSort};}
   let current=state();
   let rendered = {group: nav.dataset.group || '', q: '', work: '', sort: defaultSort, search: ''};
-  function navigate(next,replace=false){current={...current,...next};const group=branch?.groups.find(g=>g.id===current.group),target=url(group?.path||branch?.path||data.path);for(const key of ['q','work','sort'])if(current[key]&&!(key==='sort'&&current[key]===defaultSort))target.searchParams.set(key,current[key]);history[replace?'replaceState':'pushState']({},'',target.pathname+target.search);render();}
+  function navigate(next,replace=false){current={...current,...next};const group=branch?.groups.find(g=>g.id===current.group),target=url(group?.path||branch?.path||data.path);for(const key of ['q','work','sort'])if(current[key]&&!(key==='sort'&&current[key]===defaultSort))target.searchParams.set(key,current[key]);history[replace?'replaceState':'pushState']({},'',target.pathname+target.search);render();document.dispatchEvent(new Event('wiki-catalog-state-changed'));}
   function render(){
    const selected=branch?.groups.find(g=>g.id===current.group);if(!selected)current.group='';
    for(const link of directory.querySelectorAll('[data-catalog-side-group]')){if(link.dataset.catalogSideGroup===current.group)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
@@ -153,7 +158,7 @@
    const view = catalogResults(data, branch, current);
    rendered = {...current, search: location.search};
    results.innerHTML = renderCatalogResults(view, {
-     label: definition => definition.title, openLabel: t('catalog_open'), emptyLabel: t('catalog_empty'),
+     label: definition => definition.title, openLabel: t('catalog_open'), emptyLabel: t('catalog_empty'), fallbackLabel: t('language_chinese_short'),
      href(entry) {
        const target = url(entry.url);
        target.searchParams.set('from', location.pathname + location.search);

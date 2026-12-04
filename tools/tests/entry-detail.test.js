@@ -66,7 +66,7 @@ test('event overview reuses bibliography entries instead of adding its original 
   const html=ejs.render(fs.readFileSync('themes/lotm/layout/_partials/entry-detail.ejs','utf8'),{
     page,kind:'event',entry_detail_view:(page,kind)=>renderedView=createEntryDetail(page,kind),event_date_label:()=>'',
     event_summary_parts:()=>[{text:page.event_summary}],__:key=>key,url_for:x=>x,
-    partial:(name,data)=>name==='_partials/entry-sources'?ejs.render(sourcesTemplate,{...data,__:key=>key}):''
+    partial:(name,data)=>name==='_partials/entry-sources'?ejs.render(sourcesTemplate,{page,...data,__:key=>key}):''
   });
   assert.ok(html.includes('event-overview'));
   assert.equal(renderedView.references.refs.length,3);
