@@ -108,6 +108,22 @@ assert.ok(currentGeometry.arcs.some(a=>a.smoothing==='light'&&a.curveTension===.
 assert.ok(!currentGeometry.shapes['north-unmapped'],'The highland states must not leave an unassigned ribbon');
 for(const id of ['north-lenburg','north-masik','north-segar'])assert.ok(currentGeometry.shapes[id]?.rings.length,'Missing highland state '+id);
 
+// COI I.9 names Intis's southern neighbors; LOTM V.139 preserves a direct
+// Loen–Feynapotter border on the bay even after the small states split off.
+function shareLandBorder(raw, first, second){
+  const arcs=new Set(raw.shapes[first].rings.flat());
+  return raw.shapes[second].rings.flat().some(ref=>arcs.has(-ref));
+}
+for(const neighbor of ['north-north','north-east','north-south','north-lenburg','north-masik']){
+  assert.ok(shareLandBorder(currentGeometry,'north-west',neighbor),'Missing Intis border: '+neighbor);
+}
+assert.ok(!shareLandBorder(currentGeometry,'north-west','north-segar'));
+for(const neighbor of ['north-east','north-south'])assert.ok(shareLandBorder(currentGeometry,'north-segar',neighbor));
+assert.ok(shareLandBorder(currentGeometry,'north-east','north-south'));
+for(const variant of ['before-island','prewar']){
+  assert.ok(shareLandBorder(currentGeometry.variants[variant],'north-east','prewar-feynapotter'));
+}
+
 // Historical masks are independently partitioned and cannot leak across checkpoints.
 const historicalFixture={...geometry,variants:{old:{...geometry,shapes:{historical:{rings:[[1]],label:[50,50]}}}}};
 const periodFixture=[{...events[0],map_geometry:'old'},events[1],events[2]];
