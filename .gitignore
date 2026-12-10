@@ -2,9 +2,35 @@
 db.json
 public/
 
-# 本地维护资料
-/docs/
+# 本地地图推演素材
+/地图推演/
+
+# docs 只跟踪长期维护资料；本地核查输出默认忽略。
+/docs/*
+!/docs/README.md
+!/docs/词条数据与多视图架构.md
+!/docs/来源标注规范.md
+!/docs/简单事件与时间推定规范.md
+!/docs/国家与地区词条规范.md
+!/docs/非凡生物页面规范.md
+!/docs/人物候选消歧记录.md
+!/docs/Fandom人物档案比对.md
+!/docs/国家词条逐章核查.md
+!/docs/物品待查线索.md
+!/docs/故事线日期考证.md
+!/docs/途径配色方案.md
+!/docs/途径配色原文考据.md
+!/docs/途径官方彩色标识核对.md
+!/docs/组织与国家配色方案.html
+!/docs/maps/
+/docs/maps/*
+!/docs/maps/北大陆地形与国界推演.md
+!/docs/maps/world-land-concept-v4.md
+!/docs/maps/world-land-concept-v4.png
+
+# 根目录的项目规范随仓库维护，个人助手配置留在本地。
 AGENTS.md
+!/AGENTS.md
 CLAUDE.md
 GEMINI.md
 
