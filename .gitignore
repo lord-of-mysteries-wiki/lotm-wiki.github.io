@@ -4,6 +4,7 @@ public/
 
 # 本地维护资料
 /docs/
+/地图推演/
 AGENTS.md
 CLAUDE.md
 GEMINI.md

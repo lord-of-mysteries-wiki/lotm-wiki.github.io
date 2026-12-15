@@ -1,9 +1,9 @@
 ---
 translation_of: "worldview/countries/entries/费内波特.md"
-source_revision: "a71f13d1e334f9e2f2964ab7715ff4a4a2948ed4c514607999836fb983c85fc7"
+source_revision: "80303c988dc16d421e09c2513802a66238be1f47df30888ca91fa071c388ac71"
 ---
 
-Feynapotter is a kingdom south of [Loen](鲁恩王国.html) on the Northern Continent. It holds a third of Desi Bay. (*Lord of Mysteries*, vol. 1, chs. 4, 106.)
+Feynapotter is a kingdom south of [Loen](鲁恩王国.html) on the Northern Continent. It borders Loen directly at Desi Bay, a third of which belongs to Feynapotter. (*Lord of Mysteries*, vol. 1, chs. 4, 106 and vol. 5, ch. 139.)
 
 ## Geography
 
