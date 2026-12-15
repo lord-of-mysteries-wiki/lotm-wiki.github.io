@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/夜之国.md"
-source_revision: "eff08c6cf81fd8553a465c4655bad66a82242965864305036dc99e40f1081448"
+source_revision: "a44d25078b6032436624817cf5927b8b2f0f1dc8ff11b3262645b0fe5d5330d8"
 ---
 
 The Nation of the Evernight was a hidden realm founded by [Antigonus](../../../characters/entries/安提哥努斯/) and his sister, the [Mother of the Sky](../../../characters/entries/天之母亲/), in the Hornacis mountain range on the Northern Continent. The [Antigonus family notebook](../../../artifacts/entries/安提哥努斯家族笔记/) preserves the name of this Fourth Epoch realm. (*Lord of Mysteries*, vol. 1, chs. 9 and 57, and vol. 8, ch. 21.)

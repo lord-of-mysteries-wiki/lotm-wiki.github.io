@@ -1,9 +1,11 @@
 ---
 translation_of: "worldview/countries/entries/因蒂斯.md"
-source_revision: "c01c194c290ed46a4c047f9fecd99745f125f4fb6a867b6e9aadf8ee75ffc9fc"
+source_revision: "c95adf5d2187c930f87ae4addc76e9d90674dfa7778e7ccfe164fac7e09e785a"
 ---
 
 Intis is a country on the west coast of the Northern Continent. Roselle placed Feysac to its north, Loen to its east, and [Feynapotter](费内波特.html) to its south. The Midseashire Sea and the Hornacis Mountains mark parts of the border with Loen. The Fog Sea lies to the west. Intis holds the western part of the central plateau where the Hornacis Mountains begin. Feynapotter holds most of the plateau and Loen holds the eastern part. (*Lord of Mysteries*, vol. 1, chs. 21, 57, 59, 134 and vol. 2, ch. 2.)
+
+Along its southern border, Intis adjoins [Feynapotter](费内波特.html), [Lenburg](伦堡.html), and [Masin](马锡.html), in that order. (*Circle of Inevitability*, vol. 1, ch. 9.)
 
 ## Cities and provinces
 

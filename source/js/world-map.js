@@ -25,7 +25,7 @@
       const copy=vector('use',{href:'#map-world-scene',transform:`translate(${i*period} 0)`,'data-world-copy':i,'aria-hidden':'true'});
       copy.addEventListener('pointermove',e=>{if(!drag&&e.pointerType!=='touch')activateCopy(e,false);});
       copy.addEventListener('click',e=>{if(!moved)activateCopy(e,true);});
-      copy.addEventListener('pointerleave',()=>{highlighted='';paintSelection();});
+      copy.addEventListener('pointerleave',()=>{if(highlighted){highlighted='';paintSelection();}});
       svg.append(copy);
     }
   }
@@ -122,7 +122,7 @@
         const fill=vector('g',{'mask':'url(#map-inferred-land)'});fill.append(path);g.append(fill,label);
       }else g.append(path,label);
       g.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!drag&&highlighted!==region.title)selectRegion(region);});
-      g.addEventListener('pointerleave',()=>{highlighted='';paintSelection();});
+      g.addEventListener('pointerleave',()=>{if(highlighted){highlighted='';paintSelection();}});
       g.addEventListener('blur',()=>{highlighted='';paintSelection();});
       g.addEventListener('focus',()=>selectRegion(region));
       g.addEventListener('click',()=>{if(!moved)selectRegion(region);});
@@ -273,14 +273,19 @@
     const visible=new Set(window.LotmMapData.selectLabels(candidates));
     for(const {index} of candidates)if(!visible.has(index))labels[index].setAttribute('data-label-hidden','true');
   }
+  let panFrame=0;
+  function applyPan(){
+    const verticalLimit=geometry.viewBox[3]*(zoom-1)/2;
+    pan.x=wrapPan(pan.x);
+    pan.y=Math.max(-verticalLimit,Math.min(verticalLimit,pan.y));
+    viewport.setAttribute('transform',`translate(${pan.x} ${pan.y}) translate(${center.x} ${center.y}) scale(${zoom}) translate(${-center.x} ${-center.y})`);
+  }
   function transform(){
     // Minimum zoom fits all latitudes; longitude repeats seamlessly.
     const aspect=Math.max(1,svg.clientWidth)/Math.max(1,svg.clientHeight);
     const height=geometry.viewBox[3],width=height*aspect;
-    const verticalLimit=height*(zoom-1)/2;
-    pan.x=wrapPan(pan.x);pan.y=Math.max(-verticalLimit,Math.min(verticalLimit,pan.y));
     svg.setAttribute('viewBox',[center.x-width/2,center.y-height/2,width,height].join(' '));
-    updateCityLabels();viewport.setAttribute('transform',`translate(${pan.x} ${pan.y}) translate(${center.x} ${center.y}) scale(${zoom}) translate(${-center.x} ${-center.y})`);
+    applyPan();
     syncWorldCopies(width);
     const scale=(svg.getScreenCTM()?.a || 1)*zoom;
     for(const city of checkpoints[current].cities){const marker=root.querySelector(`[data-city="${CSS.escape(city.id)}"]`);if(marker)marker.setAttribute('transform',`translate(${city.at[0]} ${city.at[1]}) scale(${1/scale})`);}
@@ -298,9 +303,41 @@
   function svgPoint(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());}
   svg.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'){cityPointer=null;updateCityLabels();}});
   svg.addEventListener('focusout',()=>requestAnimationFrame(updateCityLabels));
-  svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(finishTransition){e.preventDefault();return;}cityPointer={x:e.clientX,y:e.clientY};updateCityLabels();moved=false;drag={id:e.pointerId,point:svgPoint(e),pan:{...pan}};});
-  svg.addEventListener('pointermove',e=>{cityPointer={x:e.clientX,y:e.clientY};updateCityLabels();if(!drag||drag.id!==e.pointerId)return;const p=svgPoint(e),dx=p.x-drag.point.x,dy=p.y-drag.point.y;if(Math.hypot(dx,dy)>5){moved=true;svg.setPointerCapture(e.pointerId);}if(moved){pan={x:wrapPan(drag.pan.x+dx),y:drag.pan.y+dy};transform();}});
-  const endDrag=()=>{drag=null;};svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);svg.addEventListener('lostpointercapture',endDrag);
+  svg.addEventListener('pointerdown',e=>{
+    if(e.button!==0||drag)return;
+    if(finishTransition){e.preventDefault();return;}
+    moved=false;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,scale:svg.getScreenCTM()?.a||1,pan:{...pan}};
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!drag){
+      if(e.pointerType!=='touch'){cityPointer={x:e.clientX,y:e.clientY};updateCityLabels();}
+      return;
+    }
+    if(drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(!moved){
+      if(Math.hypot(dx,dy)<=5)return;
+      moved=true;
+      svg.setPointerCapture(e.pointerId);
+      if(cityPointer){cityPointer=null;updateCityLabels();}
+    }
+    pan={x:drag.pan.x+dx/drag.scale,y:drag.pan.y+dy/drag.scale};
+    if(!panFrame)panFrame=requestAnimationFrame(()=>{panFrame=0;applyPan();});
+  });
+  function endDrag(e){
+    if(drag?.id!==e.pointerId)return;
+    drag=null;
+    if(panFrame){cancelAnimationFrame(panFrame);panFrame=0;applyPan();}
+    cityPointer=e.type==='pointerup'?{x:e.clientX,y:e.clientY}:null;
+    updateCityLabels();
+  }
+  svg.addEventListener('pointerup',endDrag);
+  svg.addEventListener('pointercancel',endDrag);
+  svg.addEventListener('lostpointercapture',e=>{
+    // Touch capture moves from the original SVG shape to the map on drag.
+    if(e.target===svg)endDrag(e);
+  });
   slider.oninput=()=>{
     const value=Number(slider.value);slider.value=String(displayedPosition);
     current=positions.reduce((best,position,i)=>Math.abs(position-value)<Math.abs(positions[best]-value)?i:best,0);render();
