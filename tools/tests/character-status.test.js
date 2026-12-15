@@ -28,7 +28,7 @@ test('ordinary people have no pathway hub or pathway colour, including unfulfill
   single('pathways'),single('pathwayStatus'),single('groupKeys'),
   script.slice(script.indexOf('function pathwayStyle('),script.indexOf('function personAccent(')),
   script.slice(script.indexOf('function pathwayDescription('),script.indexOf('let expandedOrganization=')),
-  script.slice(script.indexOf('function attainedSequenceLevel('),script.indexOf('const nodes=characters.map'))
+  script.slice(script.indexOf('function attainedSequenceLevel('),script.indexOf('for(const n of nodes)n.peakRank'))
  ].join('\n'),context);
  for(const status of ['confirmed','inferred']){
   const person={ordinaryStatus:status,classificationEvidence:[],progression:[{scopeLabel:'计划中的途径',candidatePathways:['药师']}]};
@@ -70,6 +70,7 @@ test('search rows, person details and relationship chains share plain display na
  const connection={status:'connected',degrees:1,intermediaries:0,withinSixDegrees:true,paths:[{personIds:['a','b'],segments:[]}]};
  const context={a:'a',b:null,characters:[first,second],relations:[],byId:new Map([['a',first],['b',second]]),
   content,search:{value:''},expandedOrganization:null,groupMode:'network',esc:String,avatar:()=>'',
+  renderVersion:0,loadedDetails:new Map(),
   organizationNames:()=>[],activeNodes:()=>[first,second],edgesOf:()=>[],classification:()=>'',relationshipList:()=>'',
   relationshipQuery:{queryPair:()=>({connection,directRelations:[]})},document:{getElementById:()=>({})}};
  vm.createContext(context);

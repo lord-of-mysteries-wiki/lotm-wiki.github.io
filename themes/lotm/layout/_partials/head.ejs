@@ -29,11 +29,12 @@
   <% if (entryDetail) { %><link rel="stylesheet" href="<%= url_for('/css/entry-detail.css') %>"><% } %>
   <% if (entryDetail || page.character_profile) { %><script defer src="<%= url_for('/js/character-citations.js') %>"></script><% } %>
   <% if (page.relationship_graph) { %>
-  <script defer src="<%= url_for('/relationships/graph-data.js') %>?v=2"></script>
+  <script defer src="<%= url_for('/relationships/graph-data.js') %>?v=3"></script>
   <script defer src="<%= url_for('/relationships/pathway-palette.js') %>"></script>
   <script defer src="<%= url_for('/relationships/group-palette.js') %>"></script>
   <script defer src="<%= url_for('/relationships/relationship-query.js') %>"></script>
-  <script defer src="<%= url_for('/relationships/graph.js') %>?v=11"></script>
+  <script defer src="<%= url_for('/relationships/relationship-layout.js') %>"></script>
+  <script defer src="<%= url_for('/relationships/graph.js') %>?v=12"></script>
   <% } %>
   <% if (page.timeline_view) { %>
   <%- css('css/timeline') %>

@@ -4,14 +4,22 @@ const {loadModel}=require('./lib/content-model');
 const {isBriefEvent,eventTimelineTitle}=require('./lib/event-presentation');
 const {validateCharacterRelations}=require('./lib/character-relations-validation');
 const m=loadModel(),timeline=fs.readFileSync('public/timeline/index.html','utf8'),calendar=fs.readFileSync('public/timeline/calendar/index.html','utf8');
-const context={};vm.createContext(context);vm.runInContext(fs.readFileSync('public/relationships/graph-data.js','utf8')+'\nthis.data={characters,relations};',context);
+const context={};vm.createContext(context);vm.runInContext(fs.readFileSync('public/relationships/graph-data.js','utf8')+'\nthis.data={characters,relations,networkPositions,graphDetailKeys};',context);
 assert.equal(context.data.characters.length,m.characters.length);assert.equal(context.data.relations.length,m.relations.length);
+for(const positions of context.data.networkPositions){
+  assert.equal(positions.length,m.characters.length);
+  assert.ok(positions.every(point=>point.length===4&&point.every(Number.isFinite)));
+}
+assert.equal(context.data.networkPositions.length,2);
 // Exercise the exact browser query module against the generated primary data.
 vm.runInContext(fs.readFileSync('public/relationships/relationship-query.js','utf8'),context);
 const pairQuery=context.WikiRelationshipQuery.createRelationshipQuery(context.data.characters,context.data.relations);
 assert.equal(pairQuery.stats.relations,m.relations.length);
+const sourceRelations=new Map(m.relations.map(relation=>[relation.id,relation]));
 for (const relation of context.data.relations) {
   assert.ok(pairQuery.directRelations(relation.a,relation.b).includes(relation),'查询器丢失原始关系: '+relation.id);
+  const {a,b,categories,direction}=sourceRelations.get(relation.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(relation)),JSON.parse(JSON.stringify({id:relation.id,a,b,categories,direction})));
 }
 if (context.data.relations.length) {
   const sample=context.data.relations[0];
@@ -19,7 +27,28 @@ if (context.data.relations.length) {
 }
 const graphPage=fs.readFileSync('public/relationships/index.html','utf8');
 assert.ok(graphPage.indexOf('/relationships/graph-data.js')<graphPage.indexOf('/relationships/relationship-query.js'));
-assert.ok(graphPage.indexOf('/relationships/relationship-query.js')<graphPage.indexOf('/relationships/graph.js'));
+assert.ok(graphPage.indexOf('/relationships/relationship-layout.js')>-1);
+assert.ok(graphPage.indexOf('/relationships/relationship-query.js')<graphPage.indexOf('/relationships/relationship-layout.js'));
+assert.ok(graphPage.indexOf('/relationships/relationship-layout.js')<graphPage.indexOf('/relationships/graph.js'));
+const {people,byRelation}=m.relationChronology;
+assert.equal(Object.keys(context.data.graphDetailKeys).length,Object.keys(people).length);
+for(const [id,expectedGroups] of Object.entries(people)){
+  const key=context.data.graphDetailKeys[id];
+  assert.match(key,/^[0-9a-f]{24}$/);
+  const details=JSON.parse(fs.readFileSync(`public/relationships/graph-details/${key}.json`,'utf8'));
+  assert.deepEqual(details.groups,expectedGroups.map(({label,relation_ids})=>({label,relation_ids})),id);
+  for(const rid of expectedGroups.flatMap(group=>group.relation_ids)){
+    const item=details.relations[rid], expected=byRelation[rid], original=sourceRelations.get(rid);
+    assert.equal(item.summary,original.summary,rid);
+    assert.equal(item.detail,original.detail,rid);
+    assert.equal(item.sourceHint,original.sourceHint,rid);
+    assert.equal(item.displaySummary,expected.summary,rid);
+    assert.equal(item.representative?.note,expected.representative?.note,rid);
+    assert.equal(item.representative?.time.label,expected.representative?.time.label,rid);
+    assert.deepEqual(item.groups.flatMap(group=>group.items.map(({tag,note,source})=>({tag,note,source}))),
+      expected.groups.flatMap(group=>group.items.map(({tag,note,source})=>({tag,note,source}))),rid);
+  }
+}
 console.log(`关系查询校验通过：${pairQuery.stats.people} 人、${pairQuery.stats.relations} 条原始关系及查询模块加载顺序。`);
 // Compare generated graph introductions against Hexo's rendered canonical body,
 // not against a second hand-maintained expected summary.

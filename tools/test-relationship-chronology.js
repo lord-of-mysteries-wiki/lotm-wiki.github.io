@@ -136,16 +136,30 @@ test('shared table keeps three columns and collects all fact/time sources',()=>{
 });
 test('graph single and pair panels consume the same complete projection',()=>{
  const file=draftRoot?path.join(draftRoot,'source/relationships/graph.js'):path.join(root,'source/relationships/graph.js');const source=fs.readFileSync(file,'utf8');const start=source.indexOf('function relationshipTimeText('),end=source.indexOf('function render(){',start);
- const context={relationChronology:fixture.relationChronology,relations:fixture.relations,byId:new Map(fixture.profiles.map(p=>[p.entry_id,{...p,id:p.entry_id}])),esc:s=>String(s),other:(r,id)=>r.a===id?r.b:r.a,categoryText:()=>'',row:(p,detail)=>p.title+detail};
- vm.runInNewContext(source.slice(start,end)+';globalThis.result={single:relationshipList("a"),pair:relationshipStages(relations[0])}',context);assert(context.result.single.includes('交集 first'));assert(context.result.pair.includes('交集 last'));assert(context.result.pair.includes('第1章'));assert(context.result.pair.includes('第2章'));
+ const [relation]=fixture.relations;
+ const view=fixture.relationChronology.byRelation[relation.id];
+ const item={...view,displaySummary:view.summary,detail:relation.detail,groups:view.groups.map(group=>({
+   ...group,items:group.items.map(stage=>({...stage,time:{...stage.time,eventPath:stage.time.event?.path}}))
+ }))};
+ const details={groups:fixture.relationChronology.people.a,relations:{...fixture.relationChronology.byRelation,[relation.id]:item}};
+ const context={details,item,relationById:new Map(fixture.relations.map(r=>[r.id,r])),byId:new Map(fixture.profiles.map(p=>[p.entry_id,{...p,id:p.entry_id}])),esc:s=>String(s),other:(r,id)=>r.a===id?r.b:r.a,categoryText:()=>'',row:(p,detail)=>p.title+detail};
+ vm.runInNewContext(source.slice(start,end)+';globalThis.result={single:relationshipList("a",details),pair:relationshipStages(item)}',context);assert(context.result.single.includes('交集 first'));assert(context.result.pair.includes('交集 last'));assert(context.result.pair.includes('第1章'));assert(context.result.pair.includes('第2章'));
  assert(context.result.pair.includes('href="../timeline/e1/"'));
 });
-test('real model validates legacy and generated projection preserves raw query object',()=>{
+test('real model generates compact edges and keeps their evidence in person details',()=>{
  const model=load('tools/lib/content-model.js').loadModel();assert.equal(Object.keys(model.relationChronology.byRelation).length,model.relations.length);
  const {createRelationshipQuery}=load('source/relationships/relationship-query.js');const query=createRelationshipQuery(model.characters,model.relations),r=model.relations[0];assert.equal(query.directRelations(r.a,r.b)[0],r);
  const generators={},filters={};global.hexo={extend:{filter:{register:(key,fn)=>filters[key]=fn},helper:{register:()=>{}},generator:{register:(key,fn)=>generators[key]=fn}}};
- load('themes/lotm/scripts/content-model.js');filters.before_generate();const output=generators['wiki-content-data'].call({locals:{get:()=>({toArray:()=>[]})}})[0].data;delete global.hexo;
- const context={};vm.runInNewContext(output+';globalThis.probe={relations,relationChronology};',context);assert.equal(JSON.stringify(context.probe.relations),JSON.stringify(model.relations));assert.equal(context.probe.relationChronology.version,1);
+ load('themes/lotm/scripts/content-model.js');filters.before_generate();const [output,...assets]=generators['wiki-content-data'].call({locals:{get:()=>({toArray:()=>[]})}});delete global.hexo;
+ const context={};vm.runInNewContext(output.data+';globalThis.probe={relations,graphDetailKeys};',context);
+ const {id,a,b,categories,direction}=r;
+ assert.equal(JSON.stringify(context.probe.relations[0]),JSON.stringify({id,a,b,categories,direction}));
+ for(const person of [a,b]){
+  const asset=assets.find(asset=>asset.path===`relationships/graph-details/${context.probe.graphDetailKeys[person]}.json`);
+  const item=JSON.parse(asset.data).relations[id];
+  assert.equal(item.sourceHint,r.sourceHint);
+  assert.equal(item.displaySummary,model.relationChronology.byRelation[id].summary);
+ }
 });
 test('every real relation appears on both exact endpoint rows with all phase facts',()=>{
  const model=load('tools/lib/content-model.js').loadModel();
