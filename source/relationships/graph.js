@@ -1,9 +1,28 @@
 'use strict';
 const canvas=document.getElementById('graph'),ctx=canvas.getContext('2d'),content=document.getElementById('content'),search=document.getElementById('search'),isolates=document.getElementById('isolates');
-const byId=new Map(characters.map(p=>[p.id,p])), adjacency=new Map(characters.map(p=>[p.id,[]]));
-relations.forEach(r=>{adjacency.get(r.a)?.push(r);adjacency.get(r.b)?.push(r)});
-const edgesOf=id=>adjacency.get(id)||[],other=(r,id)=>r.a===id?r.b:r.a;
+const {createRelationshipLayout,stepRelationshipLayout}=WikiRelationshipLayout;
+const {byId,edgesOf,other,nodes,nodeMap,layoutEdges,components}=createRelationshipLayout(characters,relations);
 const relationshipQuery=WikiRelationshipQuery.createRelationshipQuery(characters,relations);
+const detailBase=new URL('graph-details/',document.currentScript.src);
+const loadedDetails=new Map(),pendingDetails=new Map();
+const relationById=new Map(relations.map(record=>[record.id,record]));
+let renderVersion=0;
+
+function loadPersonDetails(id){
+ if(loadedDetails.has(id))return Promise.resolve(loadedDetails.get(id));
+ if(!pendingDetails.has(id)){
+  const url=new URL(graphDetailKeys[id]+'.json',detailBase);
+  const loading=fetch(url).then(response=>{
+   if(!response.ok)throw new Error('关系资料加载失败：'+response.status);
+   return response.json();
+  }).then(details=>{
+   loadedDetails.set(id,details);
+   return details;
+  }).finally(()=>pendingDetails.delete(id));
+  pendingDetails.set(id,loading);
+ }
+ return pendingDetails.get(id);
+}
 function categoryText(r,viewer){return (r.categories||[]).map(category=>{const direction=r.direction?.[category];if(!direction)return category;if(direction==='both')return category+' ↔';const from=direction==='a-to-b'?r.a:r.b;return category+(from===viewer?' →':' ←')}).join(' · ')}
 const colors={'塔罗会':'#87cad1','值夜者':'#a398d8','愚者与眷者':'#d3b989','莫雷蒂一家':'#d0a7b5','宿命之环':'#8bb6d9','其他人物':'#a5b1c8'};
 // The sequence-to-pathway mapping is only applied to chapter-verified clues.
@@ -142,85 +161,9 @@ function highestPathwayRank(person){
  }
  return highest===null?null:{level:highest,pathways:[...paths].sort((a,b)=>a.localeCompare(b,'zh-CN'))};
 }
-const nodes=characters.map((p,i)=>{
- const angle=i*2.399963,rad=26*Math.sqrt(i);
- const contacts=new Set(edgesOf(p.id).map(edge=>other(edge,p.id)).filter(id=>id!==p.id&&byId.has(id)));
- // The Hill weight reaches its midpoint at four contacts.
- const weight=(contacts.size/4)**1.5;
- const fraction=weight/(1+weight);
- const displayRadius=2.2+4.8*fraction+1.5*fraction**3;
- const r=Math.min(22,8+14*Math.log1p(edgesOf(p.id).length)/Math.log1p(80));
- return {p,x:Math.cos(angle)*rad,y:Math.sin(angle)*rad,vx:0,vy:0,phase:angle,r,displayRadius,peakRank:highestPathwayRank(p)};
-});
-const nodeMap=new Map(nodes.map(n=>[n.p.id,n]));
-// Shared neighbours add evidence of a tightly connected local group; tags are
-// descriptions of one relationship and are not counted as extra links.
-function personSpring(categories,shared){
- const has=(...tags)=>tags.some(tag=>categories.includes(tag));
- const close=has('爱情','亲情','友谊'), cooperative=has('盟友','同事','友善');
- const antagonistic=has('仇恨','敌对');
- const support=Math.min(shared,4);
- if(antagonistic){
-  // Keep mixed relationships between their positive and hostile targets.
-  const mixed=close||cooperative;
-  return {distance:mixed?200:has('仇恨')?300:270,stiffness:.055,repulsive:false,community:mixed};
- }
- if(has('同事')&&has('上下级','盟友'))return {distance:90-support*4,stiffness:.28,priority:true};
- const distance=close?96:cooperative?158:has('上下级','信仰')?193:243;
- return {distance:distance-support*3,priority:close,stiffness:(close?.22:cooperative?.11:.05)*(1+support*.08)};
-}
-const layoutEdges=relations.filter(r=>nodeMap.has(r.a)&&nodeMap.has(r.b)).map(r=>{
- const left=new Set(edgesOf(r.a).map(e=>other(e,r.a)));
- const shared=edgesOf(r.b).reduce((n,e)=>n+(left.has(other(e,r.b))?1:0),0);
- return {network:personSpring(r.categories||[],shared),relation:r,source:nodeMap.get(r.a),target:nodeMap.get(r.b),length:Math.max(125,180-Math.min(shared,4)*11),strength:.014*(1+Math.min(shared,4)*.2)};
-});
-for(const n of nodes){
- n.known=new Set(edgesOf(n.p.id).map(e=>nodeMap.get(other(e,n.p.id))));
- n.closeContacts=[];
-}
-for(const {source,target,network} of layoutEdges){
- if(!network.priority)continue;
- source.closeContacts.push(target);target.closeContacts.push(source);
-}
-// Identify local circles from positive edges. Degree-adjusted affinity keeps
-// a popular contact from merging everyone who happens to know that person.
-function assignSocialCircles(){
- const links=new Map(nodes.map(n=>[n,new Map()]));
- for(const {source,target,network} of layoutEdges){
-  if(network.repulsive||network.community===false)continue;
-  const weight=network.stiffness*100/network.distance;
-  links.get(source).set(target,(links.get(source).get(target)||0)+weight);
-  links.get(target).set(source,(links.get(target).get(source)||0)+weight);
- }
- const totals=new Map();
- let volume=0;
- for(const n of nodes){
-  n.circle=n;n.contacts=links.get(n);
-  n.linkWeight=[...n.contacts.values()].reduce((sum,w)=>sum+w,0);
-  totals.set(n,n.linkWeight);volume+=n.linkWeight;
- }
- for(let pass=0;pass<20&&volume;pass++){
-  let changed=false;
-  for(const n of nodes){
-   const votes=new Map();
-   for(const [m,w] of n.contacts)votes.set(m.circle,(votes.get(m.circle)||0)+w);
-   let best=n.circle;
-   totals.set(best,totals.get(best)-n.linkWeight);
-   const score=c=>(votes.get(c)||0)-n.linkWeight*totals.get(c)/volume;
-   let highest=score(best);
-   for(const c of votes.keys()){
-    const value=score(c);
-    if(value>highest+1e-9){highest=value;best=c}
-   }
-   changed ||= best!==n.circle;
-   n.circle=best;totals.set(best,totals.get(best)+n.linkWeight);
-  }
-  if(!changed)break;
- }
-}
-assignSocialCircles();
-const activeNodes=()=>nodes.filter(n=>isolates.checked||edgesOf(n.p.id).length);
-const visibleEdges=()=>relations.filter(r=>nodeMap.has(r.a)&&nodeMap.has(r.b));
+for(const n of nodes)n.peakRank=highestPathwayRank(n.p);
+const connectedNodes=nodes.filter(n=>edgesOf(n.p.id).length);
+const activeNodes=()=>isolates.checked?nodes:connectedNodes;
 // Compute group positions once per grouping or filter change.
 // Swap equivalent slots when doing so lowers the sum of squared travel distances.
 function matchSlots(slots,origins){
@@ -237,50 +180,6 @@ function matchSlots(slots,origins){
  }
 }
 const centralGroup={organization:'塔罗会',pathway:'占卜家'};
-// Lay out each connected component separately; disconnected people do not
-// inherit an artificial distance from any protagonist.
-const components=[];
-const remaining=new Set(nodes);
-while(remaining.size){
- const first=remaining.values().next().value,queue=[first],members=[];
- remaining.delete(first);
- for(let i=0;i<queue.length;i++){
-  const n=queue[i];members.push(n);
-  for(const other of n.known)if(other&&remaining.delete(other))queue.push(other);
- }
- components.push(members);
-}
-components.sort((a,b)=>Number(b.some(n=>n.p.id==='klein'))-Number(a.some(n=>n.p.id==='klein'))||b.length-a.length||a[0].p.id.localeCompare(b[0].p.id));
-for(const members of components){
- const slot={x:0,y:0};
- members.sort((a,b)=>a.p.id.localeCompare(b.p.id,'zh-CN'));
- members.forEach((n,i)=>{n.component=slot;n.componentIndex=i;n.storyRadius=n.p.id==='klein'?0:1});
-}
-// Pack actual settled bounds, rather than reserving a guessed circle based on
-// population. Disconnected components have no relationship-distance constraint.
-function packNetworkComponents(list){
- const visible=new Set(list),placed=[];
- for(const members of components){
-  const group=members.filter(n=>visible.has(n));
-  if(!group.length)continue;
-  const left=Math.min(...group.map(n=>n.x-n.r)),right=Math.max(...group.map(n=>n.x+n.r));
-  const top=Math.min(...group.map(n=>n.y-n.r)),bottom=Math.max(...group.map(n=>n.y+n.r));
-  const halfW=(right-left)/2,halfH=(bottom-top)/2,cx=(left+right)/2,cy=(top+bottom)/2;
-  let x=0,y=0;
-  if(placed.length){
-   const candidates=placed.flatMap(b=>[
-    {x:b.x-b.halfW-halfW-64,y:b.y},{x:b.x+b.halfW+halfW+64,y:b.y},
-    {x:b.x,y:b.y-b.halfH-halfH-64},{x:b.x,y:b.y+b.halfH+halfH+64}
-   ]).sort((a,b)=>a.x*a.x+a.y*a.y-b.x*b.x-b.y*b.y);
-   const fit=candidates.find(c=>placed.every(b=>Math.abs(c.x-b.x)+1e-6>=halfW+b.halfW+64||Math.abs(c.y-b.y)+1e-6>=halfH+b.halfH+64));
-   x=fit.x;y=fit.y;
-  }
-  const dx=x-cx,dy=y-cy;
-  group.forEach(n=>{n.x+=dx;n.y+=dy});
-  group[0].component.x+=dx;group[0].component.y+=dy;
-  placed.push({x,y,halfW,halfH});
- }
-}
 const layoutOrigins=new Map();
 function captionsBelow(mode){return mode==='organization'||mode==='nationality'||mode==='pathway'}
 function spaceForCaptions(hubs,central){
@@ -486,7 +385,13 @@ function revealSelection(){
 function select(id){if(!byId.has(id))return;search.value='';if(!a){a=id;b=null}else if(id===a){b=null}else if(b&&id!==b){a=id;b=null}else b=id;if(!isolates.checked&&!edgesOf(id).length){isolates.checked=true;settleLayout()}updateUrl();render();revealSelection();focusPerson(id)}
 function reset(){layoutTransition=null;a=b=null;readingView(true);updateUrl();render();requestDraw()}
 let resizeLayoutTimer;
-function resize(){const rect=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;const changed=width!==rect.width||height!==rect.height;width=rect.width;height=rect.height;canvas.width=Math.round(width*d);canvas.height=Math.round(height*d);ctx.setTransform(d,0,0,d,0,0);requestDraw();
+function resize(){
+ const rect=canvas.getBoundingClientRect(),d=window.devicePixelRatio||1;
+ const changed=width!==rect.width||height!==rect.height;
+ const pixelWidth=Math.round(rect.width*d),pixelHeight=Math.round(rect.height*d);
+ if(!changed&&canvas.width===pixelWidth&&canvas.height===pixelHeight&&ctx.getTransform().a===d)return;
+ width=rect.width;height=rect.height;canvas.width=pixelWidth;canvas.height=pixelHeight;
+ ctx.setTransform(d,0,0,d,0,0);requestDraw();
  if (changed && width && height) {
   clearTimeout(resizeLayoutTimer);
   resizeLayoutTimer = setTimeout(() => {
@@ -539,120 +444,17 @@ function placeDots(list){
  }
 }
 function world(x,y){return {x:(x-width/2-panX)/zoom,y:(y-height/2-panY)/zoom}}
-function updatePhysics(){const list=activeNodes(),alpha=temperature;
- // Re-evaluate local crowding as the graph settles. Leave space around each
- // person's actual close contacts instead of enforcing one gap for all pairs.
- if(groupMode==='network'){
-  for(const n of list){
-   let reach=0;
-   for(const m of n.closeContacts)reach=Math.max(reach,Math.hypot(n.x-m.x,n.y-m.y));
-   n.neighborhoodReach=Math.min(230,reach+20);
-   n.nearestUnknown=Infinity;
-  }
- }
- for(let i=0;i<list.length;i++){
-  const n=list[i];
-  for(let j=i+1;j<list.length;j++){
-   const m=list[j];
-   if(groupMode==='network'&&n.component!==m.component)continue;
-   const dx=n.x-m.x,dy=n.y-m.y,d2=dx*dx+dy*dy+.1;
-   if(d2>160000)continue;
-   const d=Math.sqrt(d2);
-   const unrelated=groupMode==='network'&&!n.contacts.has(m);
-   const clearance=unrelated?(n.circle===m.circle?104:148):36;
-   let separation=n.r+m.r+clearance;
-   if(unrelated&&!n.known.has(m)){
-    n.nearestUnknown=Math.min(n.nearestUnknown,d);
-    m.nearestUnknown=Math.min(m.nearestUnknown,d);
-    separation=Math.max(separation,n.neighborhoodReach,m.neighborhoodReach);
-   }
-   const overlap=Math.max(0,separation-d);
-   const force=(Math.min(3,3200/d2)+overlap*(unrelated?.22:.08))*alpha/d;
-   n.vx+=dx*force;n.vy+=dy*force;m.vx-=dx*force;m.vy-=dy*force;
-  }
- }
- for(const e of layoutEdges){
-  const n=e.source,m=e.target,dx=m.x-n.x,dy=m.y-n.y,d=Math.hypot(dx,dy)||1;
-  let force;
-  if(groupMode==='network'){
-   const {distance,stiffness,repulsive}=e.network;
-   const gap=d-distance;
-   force=(repulsive?Math.min(0,gap):gap)*stiffness;
-   if(e.network.priority){
-    const neighborLimit=Math.min(n.nearestUnknown,m.nearestUnknown)-18;
-    force+=Math.max(0,d-Math.max(distance*.65,neighborLimit))*.65;
-   }
-  }else force=(d-e.length)*e.strength*.12;
-  const impulse=force*alpha/d;
-  n.vx+=dx*impulse;n.vy+=dy*impulse;m.vx-=dx*impulse;m.vy-=dy*impulse;
- }
- for(const n of list){if(drag?.node===n)continue;const grouped=groupMode!=='network';
- const tether=n.peripheral?(n.contactWeight>0 ? .09 : 0):.22;
- let fx=grouped?(n.slotX-n.x)*tether:(n.component.x-n.x)*.002;
- let fy=grouped?(n.slotY-n.y)*tether:(n.component.y-n.y)*.002;
- const damping=grouped?.84:.72;
- n.vx=(n.vx+fx*alpha)*damping;n.vy=(n.vy+fy*alpha)*damping;
- if(!grouped){const cap=Math.min(1,18/(Math.hypot(n.vx,n.vy)||1));n.vx*=cap;n.vy*=cap}n.x+=n.vx;n.y+=n.vy}temperature*=.986;
+function updatePhysics(){
+ stepRelationshipLayout(activeNodes(),layoutEdges,temperature,groupMode==='network',drag?.node);
+ temperature*=.986;
 }
-// Refine local rankings after the global forces settle. Move a close contact
-// inward and the nearest unlinked person outward, with a soft tether to the
-// settled layout so competing neighborhoods share the correction.
-function refineNeighborhoods(list){
- const centered=nodeMap.get('klein');
- const anchors=list.filter(n=>n.closeContacts.length);
- const original=list.map(n=>({x:n.x,y:n.y}));
- for(let step=0;step<36;step++){
-  for(const n of list)n.vx=n.vy=0;
-  for(const n of anchors){
-   let stranger,minimum=Infinity;
-   for(const m of list){
-    if(n===m||n.component!==m.component||n.known.has(m))continue;
-    const d2=(m.x-n.x)**2+(m.y-n.y)**2;
-    if(d2<minimum){stranger=m;minimum=d2}
-   }
-   if(!stranger)continue;
-   const outside=Math.sqrt(minimum)||1;
-   for(const m of n.closeContacts){
-    const dx=m.x-n.x,dy=m.y-n.y,d=Math.hypot(dx,dy)||1;
-    const error=d+14-outside;
-    if(error<=0)continue;
-    const push=Math.min(9,error*.2);
-    const pull=d>42?push:0;
-    const sx=(stranger.x-n.x)*push/outside,sy=(stranger.y-n.y)*push/outside;
-    const fx=dx*pull/d,fy=dy*pull/d;
-    m.vx-=fx;m.vy-=fy;stranger.vx+=sx;stranger.vy+=sy;
-    n.vx+=fx-sx;n.vy+=fy-sy;
-   }
-  }
-  list.forEach((n,i)=>{
-   if(n!==centered){
-    const scale=Math.min(1,7/(Math.hypot(n.vx,n.vy)||1));
-    n.x+=n.vx*scale+(original[i].x-n.x)*.025;
-    n.y+=n.vy*scale+(original[i].y-n.y)*.025;
-   }
-   n.vx=n.vy=0;
-  });
- }
-}
-const networkLayouts=new Map();
 function settleNetwork(){
- const key=isolates.checked;
- if(!networkLayouts.has(key)){
-  components.forEach(members=>{members[0].component.x=members[0].component.y=0});
-  nodes.forEach(n=>{
-   const radius=32*Math.sqrt(n.componentIndex),angle=n.componentIndex*2.399963;
-   n.x=n.component.x+Math.cos(angle)*radius;n.y=n.component.y+Math.sin(angle)*radius;n.vx=n.vy=0;
-  });
-  temperature=1;
-  for(let i=0;i<300;i++)updatePhysics();
-  refineNeighborhoods(activeNodes());
-  packNetworkComponents(activeNodes());
-  networkLayouts.set(key,{positions:nodes.map(n=>({x:n.x,y:n.y})),centers:components.map(m=>({...m[0].component}))});
- }else{
-  const {positions,centers}=networkLayouts.get(key);
-  components.forEach((m,i)=>Object.assign(m[0].component,centers[i]));
-  nodes.forEach((n,i)=>{n.x=positions[i].x;n.y=positions[i].y;n.vx=n.vy=0});
- }
+ const positions=networkPositions[Number(isolates.checked)];
+ nodes.forEach((n,i)=>{
+  const [x,y,componentX,componentY]=positions[i];
+  n.x=x;n.y=y;n.vx=n.vy=0;
+  n.component.x=componentX;n.component.y=componentY;
+ });
  temperature=0;
 }
 function requestDraw(){if(!frame)frame=requestAnimationFrame(tick)}
@@ -740,7 +542,9 @@ function draw(){
    displayed.set(n,{x:start.x+(end.x-start.x)*progress,y:start.y+(end.y-start.y)*progress});
   }
  }else placeDots(list);
- for(const e of visibleEdges()){const n=nodeMap.get(e.a),m=nodeMap.get(e.b),p=screen(n),v=screen(m),selected=a&&b&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a)),near=(focus||hover)&&[e.a,e.b].includes(focus||hover),weight=edgeWeight(n.p,m.p),peripheral=groupMode!=='network'&&(n.peripheral||m.peripheral);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(v.x,v.y);ctx.lineWidth=selected?1.8:near?1:.45;ctx.strokeStyle=selected?rgba(canvasTheme.selected,.9):near?rgba(canvasTheme.edge,.65):rgba(canvasTheme.edge,focus?.04:peripheral?.06+weight*.025:.13+weight*.06);ctx.stroke();if(selected){const directions=Object.values(e.direction||{}),arrow=(from,to,node)=>{const angle=Math.atan2(to.y-from.y,to.x-from.x),offset=nodeRadius(node)+3,x=to.x-Math.cos(angle)*offset,y=to.y-Math.sin(angle)*offset;ctx.beginPath();ctx.moveTo(x-8*Math.cos(angle-.5),y-8*Math.sin(angle-.5));ctx.lineTo(x,y);ctx.lineTo(x-8*Math.cos(angle+.5),y-8*Math.sin(angle+.5));ctx.stroke()};if(directions.includes('both')||directions.includes('a-to-b'))arrow(p,v,m);if(directions.includes('both')||directions.includes('b-to-a'))arrow(v,p,n)}}
+ for(const {relation:e,source:n,target:m} of layoutEdges){const p=screen(n),v=screen(m);
+  if((p.x< -16&&v.x< -16)||(p.y< -16&&v.y< -16)||(p.x>width+16&&v.x>width+16)||(p.y>height+16&&v.y>height+16))continue;
+  const selected=a&&b&&((e.a===a&&e.b===b)||(e.a===b&&e.b===a)),near=(focus||hover)&&[e.a,e.b].includes(focus||hover),weight=edgeWeight(n.p,m.p),peripheral=groupMode!=='network'&&(n.peripheral||m.peripheral);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(v.x,v.y);ctx.lineWidth=selected?1.8:near?1:.45;ctx.strokeStyle=selected?rgba(canvasTheme.selected,.9):near?rgba(canvasTheme.edge,.65):rgba(canvasTheme.edge,focus?.04:peripheral?.06+weight*.025:.13+weight*.06);ctx.stroke();if(selected){const directions=Object.values(e.direction||{}),arrow=(from,to,node)=>{const angle=Math.atan2(to.y-from.y,to.x-from.x),offset=nodeRadius(node)+3,x=to.x-Math.cos(angle)*offset,y=to.y-Math.sin(angle)*offset;ctx.beginPath();ctx.moveTo(x-8*Math.cos(angle-.5),y-8*Math.sin(angle-.5));ctx.lineTo(x,y);ctx.lineTo(x-8*Math.cos(angle+.5),y-8*Math.sin(angle+.5));ctx.stroke()};if(directions.includes('both')||directions.includes('a-to-b'))arrow(p,v,m);if(directions.includes('both')||directions.includes('b-to-a'))arrow(v,p,n)}}
  // Old and new hubs crossfade while their members move.
  if(layoutTransition&&layoutTransition.oldHubs.length){ctx.save();ctx.globalAlpha=1-layoutTransition.progress;for(const h of layoutTransition.oldHubs){const x=width/2+panX+h.x*zoom,y=height/2+panY+h.y*zoom;drawHub(x,y,h.mode,h.mode==='pathway'?hubColor(h.key,h.mode):h.color,categoryColors(h.mode,h.key).accent);ctx.font='12px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='rgba(228,234,245,.92)';labels.push({text:h.key,x,y,r:12,below:captionsBelow(h.mode),priority:0,alpha:ctx.globalAlpha})}ctx.restore()}
  // Membership links are separate from person-to-person relationships.
@@ -825,7 +629,7 @@ function searchResults(query) {
  const more=results.length>limit?'<p class="more">继续输入名字或别名，缩小搜索范围。</p>':'';
  return `<h3 class="section-label">${heading} <span>${results.length} 位</span></h3><div class="list">${rows.join('')||'<p class="empty">没有找到相关人物，试试其他名字、别名或组织。</p>'}</div>${more}`;
 }
-function renderRelationshipPaths(connection) {
+function renderRelationshipPaths(connection,detailFor) {
  if(connection.status==='disconnected'){
   return '<h3 class="section-label">最短关系链</h3><p class="empty">已收录的关系中，暂未找到连接两人的路径。</p>';
  }
@@ -836,7 +640,7 @@ function renderRelationshipPaths(connection) {
   if(degrees===1)return `<p class="detail-text">${names}</p>`;
   const steps=segments.map(({from,to,relations:records})=>{
    const endpoints=`${esc(graphLabel(byId.get(from).short))} · ${esc(graphLabel(byId.get(to).short))}`;
-   const evidence=records.map(record=>`<p class="detail-text">${esc(record.summary||'')}</p>${record.sourceHint?`<p class="source">${esc(record.sourceHint)}</p>`:''}`).join('');
+   const evidence=records.map(detailFor).map(record=>`<p class="detail-text">${esc(record.summary||'')}</p>${record.sourceHint?`<p class="source">${esc(record.sourceHint)}</p>`:''}`).join('');
    return `<li><strong>${endpoints}</strong>${evidence}</li>`;
   }).join('');
   return `<details class="relationship-chain"><summary>${names}</summary><ol>${steps}</ol></details>`;
@@ -848,20 +652,20 @@ function relationshipTimeText(time) {
 }
 function relationshipTimeLinks(time) {
  const link=(path,label)=>path?`<a href="${esc('../'+path)}">${esc(label)}</a>`:esc(label);
- return [link(time.event?.path,time.label),...(time.after||[]).map(ref=>'晚于：'+link(ref.path,ref.label))].filter(Boolean).join(' · ');
+ return [link(time.eventPath,time.label),...(time.after||[]).map(ref=>'晚于：'+link(ref.path,ref.label))].filter(Boolean).join(' · ');
 }
-function relationshipList(id) {
- return (relationChronology.people[id]||[]).map(group=>`${group.label?`<p class="meta">${esc(group.label)}</p>`:''}<div class="list">${group.relation_ids.map(rid=>{
-  const record=relations.find(r=>r.id===rid),view=relationChronology.byRelation[rid];
-  const detail=[categoryText(record,id),view.representative?relationshipTimeText(view.representative.time):'时期未定',view.representative?.note||view.summary].filter(Boolean).join(' · ');
+function relationshipList(id,details) {
+ return (details?.groups||[]).map(group=>`${group.label?`<p class="meta">${esc(group.label)}</p>`:''}<div class="list">${group.relation_ids.map(rid=>{
+  const record=relationById.get(rid),view=details.relations[rid];
+  const detail=[categoryText(record,id),view.representative?relationshipTimeText(view.representative.time):'时期未定',view.representative?.note||view.displaySummary].filter(Boolean).join(' · ');
   return row(byId.get(other(record,id)),detail);
  }).join('')}</div>`).join('');
 }
-function relationshipStages(record) {
- const view=relationChronology.byRelation[record.id];
- return `<p class="detail-text">${esc(view.summary)}</p><p class="detail-text">${esc(record.detail||'')}</p>${view.sourceHint?`<p class="source">${esc(view.sourceHint)}</p>`:''}${view.groups.length?`<details><summary>关系阶段</summary>${view.groups.map(group=>`${group.label?`<p class="meta">${esc(group.label)}</p>`:''}${group.items.map(stage=>`<div class="milestone"><strong>${esc(stage.tag)}</strong><br><small>${relationshipTimeLinks(stage.time)}</small><br>${esc(stage.note)}<small>${esc(stage.source)}</small>${stage.time.evidence.length?`<details class="meta"><summary>时间依据</summary>${stage.time.evidence.map(evidence=>`<p>${esc(evidence.title)}<br>${esc(evidence.source)}${evidence.basis?`<br>${esc(evidence.basis)}`:''}</p>`).join('')}</details>`:''}</div>`).join('')}`).join('')}</details>`:''}`;
+function relationshipStages(view) {
+ return `<p class="detail-text">${esc(view.displaySummary)}</p><p class="detail-text">${esc(view.detail||'')}</p>${view.sourceHint?`<p class="source">${esc(view.sourceHint)}</p>`:''}${view.groups.length?`<details><summary>关系阶段</summary>${view.groups.map(group=>`${group.label?`<p class="meta">${esc(group.label)}</p>`:''}${group.items.map(stage=>`<div class="milestone"><strong>${esc(stage.tag)}</strong><br><small>${relationshipTimeLinks(stage.time)}</small><br>${esc(stage.note)}<small>${esc(stage.source)}</small>${stage.time.evidence.length?`<details class="meta"><summary>时间依据</summary>${stage.time.evidence.map(evidence=>`<p>${esc(evidence.title)}<br>${esc(evidence.source)}${evidence.basis?`<br>${esc(evidence.basis)}`:''}</p>`).join('')}</details>`:''}</div>`).join('')}`).join('')}</details>`:''}`;
 }
 function render(){
+ const version=++renderVersion;
  document.getElementById('person-count').textContent=characters.length;document.getElementById('relation-count').textContent=relations.length;document.getElementById('visible-count').textContent=`图中 ${activeNodes().length} 人`;
  const query=search.value.trim().toLowerCase();
  if(expandedOrganization&&(groupMode!=='organization'||query!==expandedOrganization.toLowerCase())){
@@ -871,10 +675,48 @@ function render(){
  if(query){content.innerHTML=searchResults(query);return}
  if(!a){content.replaceChildren();return}
  const p=byId.get(a);
- if(!b){const rs=edgesOf(a);content.innerHTML=`<button class="back" data-action="reset"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回关系网</button><div class="profile">${avatar(p)}<div><h3>${esc(graphLabel(p.name))}</h3><p>${esc(p.group)}${p.alias?' · '+esc(graphLabel(p.alias)):''}</p></div></div><p class="meta">字面提及 ${esc(p.mentions??'待统计')} 次。${esc(p.matchNote||'次数按名称字面匹配，可能存在歧义。')}</p>${classification(p)}${p.aliasSources?.length?`<details class="meta"><summary>查看别名出处</summary>${p.aliasSources.map(x=>`<p>${esc(x.alias)}：${esc(x.source)}</p>`).join('')}</details>`:''}<h3 class="section-label" style="margin-top:24px">已收录的关系 <span>${rs.length} 位</span></h3><div class="list">${relationshipList(a)||'<p class="empty">暂未收录该人物的关系。</p>'}</div><p class="more">选择另一位人物，查看他们之间的关系与出处。</p>`;return}
+ if(!b){
+  const rs=edgesOf(a);
+  showSelection(rs.length?[a]:[],()=>{
+   const details=loadedDetails.get(a);
+   content.innerHTML=`<button class="back" data-action="reset"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回关系网</button><div class="profile">${avatar(p)}<div><h3>${esc(graphLabel(p.name))}</h3><p>${esc(p.group)}${p.alias?' · '+esc(graphLabel(p.alias)):''}</p></div></div><p class="meta">字面提及 ${esc(p.mentions??'待统计')} 次。${esc(p.matchNote||'次数按名称字面匹配，可能存在歧义。')}</p>${classification(p)}${p.aliasSources?.length?`<details class="meta"><summary>查看别名出处</summary>${p.aliasSources.map(x=>`<p>${esc(x.alias)}：${esc(x.source)}</p>`).join('')}</details>`:''}<h3 class="section-label" style="margin-top:24px">已收录的关系 <span>${rs.length} 位</span></h3><div class="list">${relationshipList(a,details)||'<p class="empty">暂未收录该人物的关系。</p>'}</div><p class="more">选择另一位人物，查看他们之间的关系与出处。</p>`;
+  });
+  return;
+ }
+
  const q=byId.get(b);
  const {connection,directRelations}=relationshipQuery.queryPair(a,b);
- content.innerHTML=`<button class="back" data-action="single"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回 ${esc(graphLabel(p.short))} 的关系</button><div class="profile">${avatar(p)}${avatar(q)}<div><h3>${esc(graphLabel(p.short))} × ${esc(graphLabel(q.short))}</h3><p>${esc(graphLabel(p.name))} · ${esc(graphLabel(q.name))}</p></div></div>${renderRelationshipPaths(connection)}${directRelations.map(rel=>`${rel.categories?.length?`<div class="tags">${categoryText(rel,a).split(' · ').map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:'<p class="meta">关系分类尚待核对。</p>'}${relationshipStages(rel)}`).join('')}`;
+ const detailOwners=new Map();
+ for(const record of directRelations)pickDetailOwner(record);
+ if(connection.degrees>1){
+  for(const {segments} of connection.paths){
+   for(const {relations:records} of segments){
+    for(const record of records)pickDetailOwner(record);
+   }
+  }
+ }
+ const detailFor=record=>loadedDetails.get(detailOwners.get(record.id)).relations[record.id];
+ showSelection([...new Set(detailOwners.values())],()=>{
+  content.innerHTML=`<button class="back" data-action="single"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-back"></use></svg> 返回 ${esc(graphLabel(p.short))} 的关系</button><div class="profile">${avatar(p)}${avatar(q)}<div><h3>${esc(graphLabel(p.short))} × ${esc(graphLabel(q.short))}</h3><p>${esc(graphLabel(p.name))} · ${esc(graphLabel(q.name))}</p></div></div>${renderRelationshipPaths(connection,detailFor)}${directRelations.map(rel=>`${rel.categories?.length?`<div class="tags">${categoryText(rel,a).split(' · ').map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>`:'<p class="meta">关系分类尚待核对。</p>'}${relationshipStages(detailFor(rel))}`).join('')}`;
+ });
+
+ function pickDetailOwner(record){
+  if(detailOwners.has(record.id))return;
+  const owner=[record.a,record.b].find(id=>loadedDetails.has(id)||pendingDetails.has(id))
+   ?? (edgesOf(record.a).length<=edgesOf(record.b).length?record.a:record.b);
+  detailOwners.set(record.id,owner);
+ }
+
+ function showSelection(people,display){
+  const missing=people.filter(id=>!loadedDetails.has(id));
+  if(!missing.length){display();return}
+  content.innerHTML='<p class="meta" role="status">正在加载关系资料…</p>';
+  Promise.all(missing.map(loadPersonDetails)).then(()=>{
+   if(version===renderVersion)display();
+  }).catch(()=>{
+   if(version===renderVersion)content.innerHTML='<p class="meta" role="status">关系资料加载失败。</p><button type="button" class="back" data-action="retry">重试</button>';
+  });
+ }
 }
 function hitHub(x,y){
  let best=null,nearest=13;
@@ -884,10 +726,27 @@ function hitHub(x,y){
  }
  return best;
 }
-function hit(x,y){const list=activeNodes().sort((x,y)=>nodeOrder(x)-nodeOrder(y));for(let i=list.length-1;i>=0;i--){const n=list[i],p=screen(n);if(Math.hypot(x-p.x,y-p.y)<Math.max(8,outerRadius(n)+3))return n}return null}
+function hit(x,y){const list=[...activeNodes()].sort((x,y)=>nodeOrder(x)-nodeOrder(y));for(let i=list.length-1;i>=0;i--){const n=list[i],p=screen(n);if(Math.hypot(x-p.x,y-p.y)<Math.max(8,outerRadius(n)+3))return n}return null}
 function local(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 canvas.addEventListener('pointerdown',e=>{layoutTransition=null;cameraAnimation=null;const p=local(e),hub=hitHub(p.x,p.y),n=hub?null:hit(p.x,p.y);inspectedHub=hub?.key||null;drag={node:n,startX:p.x,startY:p.y,lastX:p.x,lastY:p.y,moved:false};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{const p=local(e);if(drag){if(Math.hypot(p.x-drag.startX,p.y-drag.startY)>4)drag.moved=true;if(drag.node&&drag.moved){const w=world(p.x,p.y);drag.node.x=w.x;drag.node.y=w.y;drag.node.vx=drag.node.vy=0;temperature=Math.max(temperature,.15)}else if(!drag.node){defaultCamera=false;overviewCamera=false;panX+=p.x-drag.lastX;panY+=p.y-drag.lastY}drag.lastX=p.x;drag.lastY=p.y;requestDraw()}else{const hub=hitHub(p.x,p.y);inspectedHub=hub?.key||null;const n=hub?null:hit(p.x,p.y),next=n?.p.id||null;if(next!==hover){hover=next;canvas.style.cursor=hover?'pointer':'grab'}requestDraw()}});
+canvas.addEventListener('pointermove',e=>{
+ const p=local(e);
+ if(drag){
+  if(Math.hypot(p.x-drag.startX,p.y-drag.startY)>4)drag.moved=true;
+  if(drag.node&&drag.moved){
+   const w=world(p.x,p.y);drag.node.x=w.x;drag.node.y=w.y;drag.node.vx=drag.node.vy=0;
+   temperature=Math.max(temperature,.15);
+  }else if(!drag.node){
+   defaultCamera=false;overviewCamera=false;panX+=p.x-drag.lastX;panY+=p.y-drag.lastY;
+  }
+  drag.lastX=p.x;drag.lastY=p.y;requestDraw();
+  return;
+ }
+ const hub=hitHub(p.x,p.y),nextHub=hub?.key||null;
+ const next=hub?null:hit(p.x,p.y)?.p.id||null;
+ if(next===hover&&nextHub===inspectedHub)return;
+ inspectedHub=nextHub;hover=next;canvas.style.cursor=hover?'pointer':'grab';requestDraw();
+});
 let pendingNodeClick=null;
 canvas.addEventListener('pointerup',e=>{
  if(!drag)return;
@@ -930,7 +789,7 @@ canvas.addEventListener('wheel',e=>{
  zoomAt(Math.exp(-e.deltaY*unit*.001),p.x,p.y);
 },{passive:false});
 document.getElementById('zoom-in').onclick=()=>zoomAt(1.25);document.getElementById('zoom-out').onclick=()=>zoomAt(.8);document.getElementById('fit').onclick=()=>{layoutTransition=null;fitView(true)};document.getElementById('reset').onclick=reset;
-content.addEventListener('click',e=>{const node=e.target.closest('[data-id]'),action=e.target.closest('[data-action]');if(node)select(node.dataset.id);if(action){if(action.dataset.action==='single'){b=null;updateUrl();render();revealSelection();focusPerson(a)}else reset()}});
+content.addEventListener('click',e=>{const node=e.target.closest('[data-id]'),action=e.target.closest('[data-action]');if(node)select(node.dataset.id);if(action){if(action.dataset.action==='retry')render();else if(action.dataset.action==='single'){b=null;updateUrl();render();revealSelection();focusPerson(a)}else reset()}});
 grouping.addEventListener('click',e=>{const button=e.target.closest('[data-group]');if(!button||button.dataset.group===groupMode)return;
  const startDots=new Map(activeNodes().map(n=>[n,screen(n)]));
  // Keep the first reference arrangement so returning to a view restores its geography.

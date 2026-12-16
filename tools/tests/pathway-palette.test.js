@@ -43,7 +43,7 @@ const data = {layoutTransition: null, groupMode: 'pathway', pathwayPrimary, docu
 vm.createContext(data);
 vm.runInContext([
   script.match(/^const pathwayNames=.+$/m)[0],
-  script.slice(script.indexOf('function attainedSequenceLevel('), script.indexOf('const nodes=characters.map')),
+  script.slice(script.indexOf('function attainedSequenceLevel('), script.indexOf('for(const n of nodes)n.peakRank')),
   script.slice(script.indexOf('function nodeRadius('), script.indexOf('function outerRadius(')),
   script.match(/^function currentPathwayColor.+$/m)[0]
 ].join('\n'), data);

@@ -1,15 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const vm=require('node:vm');
-const script=fs.readFileSync('source/relationships/graph.js','utf8');
-const pack=script.slice(script.indexOf('function packNetworkComponents('),script.indexOf('const layoutOrigins='));
+const {packNetworkComponents}=require('../../source/relationships/relationship-layout');
 function fixture(count){
  const center={x:0,y:0};
  const main=Array.from({length:count},(_,i)=>({x:i%2?100:-100,y:i%4<2?-80:80,r:10,component:center}));
  const components=[main,...Array.from({length:219},()=>[{x:0,y:0,r:8,component:{x:0,y:0}}])];
- const context={components};vm.createContext(context);
- vm.runInContext(pack+';packNetworkComponents(components.flat());',context);
+ packNetworkComponents(components,components.flat());
  return components;
 }
 const small=fixture(4),large=fixture(500);
