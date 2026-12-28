@@ -1,13 +1,27 @@
 ---
 translation_of: "worldview/countries/entries/拜朗帝国.md"
-source_revision: "6b2a239a239616a21627fa6c4aa6a829c21419c8d765323b758fb30a8d871bc1"
+source_revision: "297ab8584205ba3f1cbfa3cd751acf2d482eea066e5ede88ad786b6b25838640"
 ---
 
 The Balam Empire was a state on the Southern Continent. (*Lord of Mysteries*, vol. 1, ch. 9.)
 
 ## Geography
 
-Mobet recalled that Emperor [Solomon](../../../characters/entries/所罗门/) refrained from invading the Southern Continent to preserve the balance of power. This allowed [Death](../../../characters/entries/萨林格尔/) to unite the Harvest Plains and Ancient Forest and found the Kingdom of Balam. (*Lord of Mysteries*, vol. 5, ch. 119.)
+- **The Harvest Plains and Ancient Forest** are two regions of the Southern Continent. In Mobet’s account of the First Empire, [Solomon](../../../characters/entries/所罗门/) refrained from invading the continent to preserve the balance of power. [Death](../../../characters/entries/萨林格尔/) united the two regions and founded the Kingdom of Balam. (*Lord of Mysteries*, vol. 5, ch. 119.)
+
+## Cities and regions
+
+In the Fifth Epoch, the former territory of the Balam Empire was divided into East Balam and West Balam. There were warehouses in a city on the border between the two. (*Lord of Mysteries*, vol. 5, chs. 18–19.)
+
+- **Berens Port** lies at the northern tip of West Balam. (*Lord of Mysteries*, vol. 4, ch. 161.)
+- **Cookawa** lies in the Northern State of West Balam. [Maysanchez](../../../characters/entries/梅桑耶斯/) led the state during the events of *Lord of Mysteries*. (*Lord of Mysteries*, vol. 4, chs. 198 and 202.)
+- **Port Pylos** lies in Matani State in West Balam. Ships can reach it by sailing southwest from the waters off Berens Port. (*Circle of Inevitability*, vol. 4, ch. 139.)
+- **Tizamo** is the most remote town in the district of Port Pylos. It borders the primeval forest, about two hours from the port by carriage. (*Circle of Inevitability*, vol. 4, chs. 139 and 164.)
+- **Kahe** lies southwest of Tizamo. The journey from Port Pylos by steam train to Kahe and then northeast by carriage to Tizamo takes about an hour in all. (*Circle of Inevitability*, vol. 4, ch. 164.)
+- **Devise** is a gold-mining city at the southern tip of Matani State. (*Circle of Inevitability*, vol. 4, chs. 139 and 163.)
+- **Kolain City** is a port in East Balam facing the [Berserk Sea](狂暴海.html). Its neighborhoods rise up the mountainside. To reach the plains by land, travelers must follow a winding road to the highest point in the city and cross the ridge. (*Lord of Mysteries*, vol. 4, chs. 174 and 184–185.)
+- **Tetnik** stands at the edge of the jungle in East Balam. Its principal goods are timber, rubber, and jungle products. At the time of Klein’s visit, several research institutes and factories for hair growth products had reportedly opened there. (*Lord of Mysteries*, vol. 4, chs. 191–192.)
+- **Faoltec City** lies in East Balam. During the World War, Loenese soldiers and their auxiliaries defended the city against attacks by the resistance. (*Lord of Mysteries*, vol. 6, chs. 82 and 84.)
 
 ## Government and military
 
@@ -22,6 +36,8 @@ In Backlund, Klein learned from a confession that members of the Black Skull Par
 [Klein](../../../characters/entries/克莱恩·莫雷蒂/) recorded [Azik](../../../characters/entries/阿兹克·艾格斯/)’s claim that the common language of the Balam Empire derived from ancient Feysac. A later account identifies that language as Dutanese, which belongs to a different language family. Ordinary people in East and West Balam still spoke Dutanese during the story. The two accounts give different origins for the language. (*Lord of Mysteries*, vol. 1, ch. 9 and vol. 4, ch. 156.)
 
 According to [Leonard](../../../characters/entries/伦纳德·米切尔/), inverted pyramid tombs in places such as Balam and the [Highlands Kingdom](高地王国.html) symbolized passage from the living world into the Underworld. Only those regarded as descendants of Death could have such tombs built for them. The period in which this custom applied is uncertain. (*Lord of Mysteries*, vol. 1, ch. 161.)
+
+In East Balam, traveling in coffins was a widespread custom rooted in the worship of Death. On the streets of Kolain City, passengers rode in coffins carried by porters or drawn by animals. (*Lord of Mysteries*, vol. 4, chs. 174–175.)
 
 [Haggis](../../../characters/entries/哈吉斯/) of West Balam described a custom practiced in some territories once governed directly by the imperial family. Before burial, a priest selected a bone from the deceased to keep at home, symbolizing the presence of the dead among the living. Haggis said the practice was uncommon. (*Lord of Mysteries*, vol. 5, ch. 7, Haggis’s account and its stated scope.)
 

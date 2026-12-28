@@ -148,7 +148,7 @@ console.log('Historical variants: independent masks, shared borders and checkpoi
 const transition={from:'old',kind:'collapse',before:['land'],after:[],geometry:'schematic'};
 const changeEvents=[events[0],{...events[1],event_source:'原文章节',map_transition:transition},events[2]];
 assert.deepEqual(buildWorldMap({geometry,countries,events:changeEvents}).checkpoints[1].transition,{...transition,source:'原文章节'});
-for(const bad of [{from:'new'},{before:['unknown']},{after:['land']},{kind:'split'},{geometry:'official'}]) {
+for(const bad of [{origins:[]},{origins:['missing']},{origins:['land','land']},{from:'new'},{before:['unknown']},{after:['land']},{kind:'split'},{geometry:'official'}]) {
  assert.throws(()=>buildWorldMap({geometry,countries,events:[events[0],{...events[1],event_source:'原文章节',map_transition:{...transition,...bad}},events[2]]}),/过渡/);
 }
 const {loadModel}=require('../lib/content-model');
@@ -171,6 +171,32 @@ for(const name of ['伦堡','马锡','塞加尔']){
 assert.equal(at('event-history-roselle-assassination').transition,undefined,'1198 must not replay the earlier independence');
 console.log('Sourced transitions: chronology, source guards and war-result checkpoints pass.');
 const motion=require('../../source/js/map-transition');
+assert.equal(motion.followFrame(0,1,150,true),.04,'Texture upload stalls must not skip plate drift');
+assert.equal(motion.followFrame(.5,.5,500),.5,'A held thumb must hold its frame');
+assert.equal(motion.followFrame(.5,.75,1000),.7,'A slow frame cannot skip the interval');
+assert.equal(motion.followFrame(.5,.25,1000),.3,'Reversing uses the same speed cap');
+assert.equal(motion.followFrame(.5,.55,16),.55);
+assert.ok(motion.followFrame(0,1,16,true)<motion.followFrame(0,1,16));
+{
+  // A split between two neighbours, with only the northern side involved.
+  const w=11,n=w*w,old=new Uint8Array(n),next=new Uint8Array(n),cost=new Uint8Array(n);
+  const at=(x,y)=>y*w+x;
+  for(let y=1;y<10;y++)for(let x=1;x<10;x++){
+    const i=at(x,y);
+    old[i]=y===1?1:y===9?2:3;
+    next[i]=y>1&&y<9&&x>1&&x<9?4:old[i];
+    if(y===4&&x!==3)cost[i]=18;
+  }
+  const front=motion.arrivalTimes(w,old,next,cost,[1]);
+  assert.ok(front[at(5,2)]<front[at(5,5)]&&front[at(5,5)]<front[at(5,8)]);
+  assert.ok(front[at(3,5)]<front[at(7,5)],'The valley opens before the ridge');
+  assert.equal(front[at(1,4)],Infinity,'Retained land is outside the front');
+  const retreat=motion.arrivalTimes(w,old,new Uint8Array(next.map(v=>v===4?0:v)),cost,[1]);
+  assert.equal(retreat[at(5,5)],front[at(5,5)]);
+  for(let x=2;x<=8;x++)old[at(x,1)]=next[at(x,1)]=4;
+  const expansion=motion.arrivalTimes(w,old,next,cost);
+  assert.ok(expansion[at(5,2)]<expansion[at(5,7)],'Advance starts on the existing frontier');
+}
 assert.equal(motion.between(null,{id:'initial'}),null,'First render must not start an empty transition');
 assert.equal(motion.between({id:'initial'},{id:'initial'}),null);
 assert.equal(motion.between({id:'other'},{id:'next',transition}),null,'Jumping over an intermediate node is not a historical transition');
@@ -182,6 +208,22 @@ assert.equal(motion.between(prehistoric,firstEra).transition.kind,'migration');
 assert.equal(motion.between(firstEra,prehistoric).reverse,true);
 assert.equal(motion.between(prehistoric,live.checkpoints[2]),null,'Migration only joins prehistory and the first era');
 assert.ok(firstEra.transition.splits.every(s=>Number.isInteger(s.ring)&&s.at.length===2&&s.at.every(n=>n>=0&&n<=1)));
+const {phases}=require('../../source/js/map-migration');
+const migrationMesh=require('../lib/atlas-mesh');
+const plates=firstEra.transition.plates;
+const mesh=migrationMesh(plates,live.geometry.viewBox);
+assert.ok(mesh.vertices.some(([x,y,u,v,dx,dy])=>Math.hypot(dx,dy)>50&&Math.hypot(u-dx-x,v-dy-y)>50));
+assert.throws(()=>migrationMesh({...plates,duplicate:plates.north},live.geometry.viewBox),/重合/);
+assert.deepEqual(phases(0),{shape:0,shift:0,labels:0});
+assert.deepEqual(phases(1),{shape:1,shift:1,labels:1});
+assert.ok(phases(.3).shape>0&&phases(.3).shape<1&&phases(.3).shift===0);
+assert.ok(phases(.8).shape===1&&phases(.8).shift>0&&phases(.8).shift<1);
+for(let i=0;i<=100;i++){
+ const forward=phases(i/100),back=phases(1-i/100,true);
+ assert.ok(!forward.shift||forward.shape===1,'Translation must follow deformation');
+ for(const key of Object.keys(forward))assert.ok(Math.abs(forward[key]-back[key])<1e-12);
+}
+assert.equal(motion.travelDuration(0,50,'atlas-migration'),4200);
 console.log('Animation routing: initial load, skipped nodes and reverse playback pass.');
 
 const independentCity={...cityCountry,map_cities:[{...cityCountry.map_cities[0],event:undefined,region_required:false,periods:[{event:'old',until:'end'},{event:'new',name:'新城名'}]}]};
@@ -344,6 +386,12 @@ console.log('Single timeline: identical snapshots compact without losing epochs,
 
 const transport=require('../../source/js/map-data');
 const packed=transport.encode(live),decoded=transport.decode(JSON.parse(JSON.stringify(packed)));
+assert.ok(packed.records.every(record=>!('outlinePaths' in record)),'Historical outlines must reuse the geometry pool');
+const lazyTransport=JSON.parse(JSON.stringify(packed));
+lazyTransport.basemaps.earth.arcs[0]=-1;
+const lazyDecoded=transport.decode(lazyTransport);
+assert.equal(lazyDecoded.variants.imperial,lazyDecoded.variants.imperial,'Compile each historical geometry just once');
+assert.throws(()=>lazyDecoded.basemaps.earth,/arc reference/,'Compile unused basemaps only on demand');
 assert.deepEqual(decoded.checkpoints,JSON.parse(JSON.stringify(live.checkpoints)),'Shared records must preserve all historical facts and qualifiers');
 for(const [key,original] of Object.entries({base:live.geometry,...live.variants,...live.basemaps})){
  const restored=key==='base'?decoded.geometry:decoded.variants[key]||decoded.basemaps[key];
@@ -372,6 +420,12 @@ assert.ok(live.checkpoints.filter(c=>c.era===5).every(c=>c.cities.some(city=>cit
 console.log('Catastrophe geography: separate Third/Fourth Epoch onset and buried Trier survival pass.');
 
 const axis=motion.timelineLayout(compact);
+assert.deepEqual(motion.yearRange({era:2,label:'564—566年'}),[564,566]);
+assert.equal(motion.yearRange({era:0}),null);
+assert.deepEqual(motion.yearRange(compact.find(c=>c.id==='event-history-sonia-cession')),[642,738],
+ 'A merged tick shows its first year while layout retains the full span');
+assert.equal(motion.between(prehistoric,compact.at(-1),firstEra.transition).reverse,false);
+assert.equal(motion.between(compact.at(-1),prehistoric,firstEra.transition).reverse,true);
 assert.equal(axis.positions[0],0);
 assert.equal(axis.positions.at(-1),1000);
 assert.ok(axis.positions.every((p,i)=>!i||p>axis.positions[i-1]),'Timeline stops remain ordered and distinct');
@@ -387,6 +441,7 @@ console.log('Timeline: duration-weighted bands, ordered stops, unknown years and
 
 const geometryFor=c=>c.basemap?live.basemaps[c.basemap]:(live.variants[c.geometryVariant]||live.geometry);
 const beforeIndependence=at('event-history-broken-oath-war'),afterIndependence=at('event-history-highland-independence');
+assert.deepEqual(afterIndependence.transition.origins,['north-west','north-east']);
 const expansion=motion.territorialChanges(beforeIndependence,afterIndependence,geometryFor(beforeIndependence),geometryFor(afterIndependence));
 for(const shape of ['north-south','north-lenburg','north-masik','north-segar'])assert.ok(expansion.entering.includes(shape));
 assert.ok(expansion.leaving.includes('prewar-feynapotter'));
@@ -413,6 +468,10 @@ const {selectLabels}=require('../../source/js/map-data');
 const box=(left,top,right,bottom)=>({left,top,right,bottom});
 const collision=[{index:0,priority:3,box:box(0,0,60,20)},{index:1,priority:1,box:box(10,5,80,25)},{index:2,priority:1,box:box(100,0,160,20)}];
 assert.deepEqual(selectLabels(collision),[1,2],'Country names take precedence over colliding continental labels');
+const capitalOffsets=new Map();
+const capitalLabel={index:3,priority:2,point:{x:40,y:30},box:{...box(25,10,55,20),width:30,height:10}};
+assert.deepEqual(selectLabels([collision[1],capitalLabel],6,capitalOffsets),[1,3]);
+assert.deepEqual(capitalOffsets.get(3),[0,28],'A covered capital can move its label below a fixed city point');
 assert.deepEqual(selectLabels([{...collision[0],priority:0},...collision.slice(1)]),[0,2],'Focused labels remain accessible');
 assert.deepEqual(selectLabels([{index:0,priority:1,box:box(0,0,30,10)},{index:1,priority:1,box:box(100,0,130,10)}]),[0,1],'Separated same-name territories can retain both labels');
 for(let frame=0;frame<=60;frame++){
@@ -421,6 +480,26 @@ for(let frame=0;frame<=60;frame++){
  if(frame<73&&frame+33>40)assert.equal(kept.length,1,'Moving labels cannot overlap at frame '+frame);
 }
 console.log('Shared label layout: country priority, focus, distinct places and every sampled moving frame pass.');
+
+const {cityHit,interactionLevel,zoomPercent}=transport;
+for(const [zoom,percent,level] of [[1,100,0],[1.4999,149,0],[1.5,150,1],[1.8999,189,1],
+  [1.9,190,2],[5,500,2],[1.736,173,1],[1.25,125,0]]){
+  assert.equal(zoomPercent(zoom),percent);
+  assert.equal(interactionLevel(zoom),level);
+}
+console.log('Zoom thresholds: fitted view, continuous zoom, exact boundaries and zooming back out pass.');
+const nearbyCities=[{at:[10,0]},{at:[16,0]},{at:[16,0]}];
+const [capital,port]=nearbyCities;
+assert.equal(cityHit(nearbyCities,[14,0],100,1,capital),capital,'A small midpoint wobble must keep the active city');
+assert.equal(cityHit(nearbyCities,[16,0],100,1,capital),port,'Moving deliberately to the adjacent city must work');
+assert.equal(cityHit(nearbyCities,[16,0],100,1,nearbyCities[2]),nearbyCities[2],'A manually chosen co-located city stays selected');
+assert.equal(cityHit(nearbyCities,[14,0],100,1,null,true),port,'Tap the nearest city, regardless of record order');
+assert.equal(cityHit(nearbyCities,[10,11],100,2),null);
+assert.equal(cityHit(nearbyCities,[10,11],100,2,null,true),capital,'A touch target has a 22 CSS pixel radius at any zoom');
+assert.equal(cityHit(nearbyCities,[10,12],100,2,null,true),null);
+assert.equal(cityHit(nearbyCities,[99,0],100,1),capital,'The nearest marker may belong to the adjacent world copy');
+assert.equal(cityHit(nearbyCities,[310,0],100,3),capital);
+console.log('City picking: adjacent points, repeated worlds, co-located places and scaled touch radii pass.');
 
 assert.deepEqual(motion.territorialChanges(afterIndependence,{...afterIndependence,regions:afterIndependence.regions.map(r=>({...r,title:r.title+'旧境',colors:{fill:'red'},certainty:'inferred'}))},geometryFor(afterIndependence),geometryFor(afterIndependence)),{entering:[],leaving:[]},'Names, palettes and certainty do not change territory');
 

@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/organizations/风暴教会/index.md"
-source_revision: "ddf6add9868ba8a98aedd424a3587cc31ed3c0b576c9768204893a4de08c0bb4"
+source_revision: "4b8d45d1c6d60747143fe0676a6c71af21273c0248bb6f1767da0a827e8d1a57"
 ---
 
 The Church of the Lord of Storms, also called the Church of Storms, was one of Loen’s three major churches in the Fifth Epoch, alongside the [Church of the Evernight Goddess](../黑夜女神教会/) and the [Church of the God of Steam and Machinery](../蒸汽与机械之神教会/). (*Lord of Mysteries*, vol. 1, ch. 6.)
@@ -9,7 +9,9 @@ The Church of the Lord of Storms, also called the Church of Storms, was one of L
 
 The church was once headquartered in Backlund. At the end of the Fourth Epoch, when the [Loen Kingdom](../../countries/entries/鲁恩王国.html) was founded, its holy seat moved to Pasu Island. The Backlund Diocese retained its importance and continued to oversee Pritz Harbor. (*Lord of Mysteries*, vol. 1, ch. 179.)
 
-In the Fourth Epoch, the Chasm of Storms on Pasu Island held the Lord of Storms’ divine kingdom on earth, separated from reality by an illusory gate. [Klein](../../../characters/entries/克莱恩·莫雷蒂/) associated this with the location of the church’s holy seat at the time. Chasm of Storm Cathedral remained the church’s principal temple in the Fifth Epoch. After advancing to Ocean Songster, [Alger](../../../characters/entries/阿尔杰·威尔逊/) and the other newly promoted members heard the admonitions of Pontiff Gaard II there. By then the pope had led the Council of Cardinals for nearly a century. (*Lord of Mysteries*, vol. 3, ch. 216 and vol. 5, ch. 195.)
+In the Fourth Epoch, the Chasm of Storms on Pasu Island held the Lord of Storms’ divine kingdom on earth, separated from reality by an illusory gate. [Klein](../../../characters/entries/克莱恩·莫雷蒂/) associated this with the location of the church’s holy seat at the time. (*Lord of Mysteries*, vol. 3, ch. 216.)
+
+Chasm of Storm Cathedral on Pasu Island in the Sonia Sea was the church’s principal temple in the Fifth Epoch. After advancing to Ocean Songster, [Alger](../../../characters/entries/阿尔杰·威尔逊/) and the other newly promoted members heard the admonitions of Pontiff Gaard II there. By then the pope had led the Council of Cardinals for nearly a century. (*Lord of Mysteries*, vol. 5, ch. 195.)
 
 ## Seafaring tradition
 

@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/伦堡.md"
-source_revision: "d2f36ff150035bdf54f69ac26ac380dd746a1a8f53d5cb50f4c312d0b92db566"
+source_revision: "d77fe3ff6b98a90018bdc98ba445285eb01259356466206ab6377d0a2aa4954b"
 ---
 
 Lenburg is a country south of [Loen](鲁恩王国.html). (*Lord of Mysteries*, vol. 1, ch. 4.)
@@ -14,7 +14,7 @@ The south-central region takes in these countries and smaller parts of Intis, Lo
 ## Cities and regions
 
 - **Morora** is a city of exiles surrounded by mountains. Its population was estimated at nearly two hundred thousand during the story. Farms, mines, and factories lie around it. The [Church of Knowledge](../../organizations/知识教会/) sealed 0-01 there. (*Circle of Inevitability*, vol. 4, ch. 31 and vol. 5, chs. 58 and 62.)
-- **Azshara**, Lenburg’s capital, lies among mountains. (*Circle of Inevitability*, vol. 5, ch. 56.)
+- **Azshara**, Lenburg’s capital, lies among mountains. [Lumian](../../../characters/entries/卢米安·李/) took a steam train from Riston Province in [Intis](因蒂斯.html) to the border. He crossed the mountains into Lenburg and boarded another train for Azshara. (*Circle of Inevitability*, vol. 5, ch. 56.)
 
 ## Government
 

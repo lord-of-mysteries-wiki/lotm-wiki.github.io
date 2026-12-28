@@ -31,6 +31,13 @@ a:hover
   background var(--ui-line)
 .main-content h2
   color var(--ui-ink)
+.entry-body :is(h2, h3, li)[id]
+  scroll-margin-top 5rem
+.country-entry .entry-body li:target > strong:first-child,
+.country-entry .entry-body li:target > p:first-child > strong:first-child
+  color var(--ui-accent)
+  text-decoration underline
+  text-underline-offset .2em
 
 .article
   padding 32px
@@ -188,8 +195,30 @@ a:hover
 // Shared full-viewport historical map workspace.
 .world-map
   --map-border var(--ui-hover)
+  --map-land #eff9eb
+  --map-shore #66888d
+  --map-shelf #daeeef
+  --map-ridge #fffbec
+  --map-shade #aa987c
+  --map-river #519eb9
+  --map-gold #b67622
+  --map-halo #fffef9
+  --map-panel var(--ui-panel)
   color var(--ui-ink)
-.world-map button,.world-map select
+  display grid
+  grid-template-rows auto minmax(0,1fr)
+  height calc(100dvh - 68px)
+:root[data-theme="night"] .world-map
+  --map-land #374e5b
+  --map-shore #98b7c3
+  --map-shelf #294050
+  --map-ridge #a1b4b5
+  --map-shade #536275
+  --map-river #85c6dc
+  --map-gold #f4c881
+  --map-halo #243644
+  --map-panel var(--ui-surface)
+.world-map button
   color inherit
   background var(--ui-surface)
   border 1px solid var(--map-border)
@@ -198,7 +227,7 @@ a:hover
   cursor pointer
   min-height 36px
   min-width 36px
-.world-map button:hover,.world-map button.is-selected
+.world-map button:hover
   color var(--ui-accent)
   border-color var(--ui-accent)
   background var(--ui-hover)
@@ -209,41 +238,125 @@ a:hover
   outline 2px solid var(--ui-accent)
   outline-offset 3px
 .map-timebar
-  min-height 60px
+  min-height 56px
   display flex
-  align-items flex-start
-  gap 14px
-  padding 4px 28px
-  background var(--ui-surface)
-  border-bottom 1px solid var(--map-border)
-.map-timebar > button
+  align-items center
+  gap 10px
+  padding 6px 22px
+  background var(--ui-panel)
+  border-bottom 1px solid var(--ui-hover)
+.map-timebar > .map-step
   min-width 32px
   min-height 32px
-  margin-top 9px
+  margin 0
   box-sizing border-box
   width 32px
   height 32px
   flex 0 0 32px
+  border-radius 8px
+  background var(--ui-surface)
+  border 1px solid var(--ui-line)
+  color var(--ui-muted)
+  transition color .15s, background .15s, border-color .15s
+.map-timebar > .map-step:hover:not(:disabled)
+  color var(--ui-accent)
+  border-color var(--ui-accent)
+  background var(--ui-hover)
+.map-layers
+  display inline-flex
+  align-self center
+  align-items center
+  flex none
+  gap 2px
+  padding 3px
+  margin-left 6px
+  border 1px solid var(--ui-line)
+  border-radius 9px
+  background var(--ui-surface)
+  font-size var(--text-meta)
+  white-space nowrap
+  label
+    position relative
+    display inline-flex
+    align-items center
+    justify-content center
+    min-height 28px
+    padding 0 10px
+    border-radius 6px
+    cursor pointer
+    color var(--ui-muted)
+    user-select none
+    transition color .15s, background .15s
+  label:hover
+    color var(--ui-ink)
+    background var(--ui-hover)
+  label:has(:checked)
+    color var(--ui-accent)
+    background var(--ui-hover)
+    font-weight 600
+  label:has(:focus-visible)
+    outline 2px solid var(--ui-accent)
+    outline-offset 1px
+  input
+    position absolute
+    opacity 0
+    width 1px
+    height 1px
+    margin 0
+    pointer-events none
+  button
+    position relative
+    width 28px
+    height 28px
+    min-width 28px
+    min-height 28px
+    margin-left 2px
+    border 0
+    border-radius 6px
+    background transparent
+    color var(--ui-muted)
+    display grid
+    place-items center
+  button:hover
+    color var(--ui-accent)
+    background var(--ui-hover)
+  button.is-off
+    color var(--ui-muted)
+    opacity .7
+  button.is-off::after
+    content ''
+    position absolute
+    width 17px
+    height 1.5px
+    background currentColor
+    transform rotate(45deg)
 .map-slider
   position relative
   flex 1
-  min-width 60px
-  height 52px
-  margin 0 24px
-.map-slider input
+  min-width 80px
+  height 46px
+  margin 0 4px
+.map-slider input[type=range]
+  position relative
+  z-index 2
+  appearance none
+  -webkit-appearance none
+  background transparent
   display block
   width 100%
-  height 34px
-  margin 9px 0 0
-  accent-color var(--ui-accent)
+  height 46px
+  margin 0
   cursor pointer
 .map-ticks
+  pointer-events none
   position absolute
+  z-index 1
   left 7px
   right 7px
-  top 38px
+  top 31px
   height 14px
   color var(--ui-muted)
+  font-size 11px
   font-variant-numeric tabular-nums
 .map-ticks > span
   position absolute
@@ -253,109 +366,222 @@ a:hover
   transform translateX(-50%)
   text-align center
   line-height 14px
+  opacity .82
+  transition color .15s, opacity .15s
 .map-era-band
+  pointer-events none
   position absolute
-  top 0
+  top 1px
   left 7px
   right 7px
-  height 18px
+  height 16px
   display grid
-  grid-template-columns repeat(6, minmax(0, 1fr))
-  box-sizing border-box
+  grid-template-columns var(--map-bands)
+  gap 3px
   color var(--ui-muted)
-  font-size var(--text-meta)
+  font-size 11px
+  letter-spacing .02em
   line-height 16px
   text-align center
 .map-era-band > span
   min-width 0
-  overflow hidden
+  display flex
+  align-items center
+  justify-content center
+  border-radius 4px
   white-space nowrap
-  text-overflow ellipsis
+  transition color .15s, background .15s
+  > span
+    flex none
 .map-track-segments
   position absolute
-  top 19px
+  top 21px
   left 7px
   right 7px
-  height 7px
+  height 4px
   display grid
-  grid-template-columns repeat(6, minmax(0, 1fr))
+  grid-template-columns var(--map-bands)
+  gap 3px
   pointer-events none
-  border-left 1px solid var(--ui-line)
-  border-right 1px solid var(--ui-line)
   box-sizing border-box
-.map-track-segments > span + span
-  border-left 1px solid var(--ui-line)
+.map-track-segments > span
+  border-radius 999px
+  background var(--ui-line)
+  transition background .18s
+.map-track-segments > span.is-current
+  background var(--ui-muted)
+  opacity .75
 .map-era-band .is-current
   color var(--ui-accent)
+  background var(--ui-hover)
   font-weight 600
-.map-ticks > span
-  font-size var(--text-meta)
 .map-ticks .is-current
   color var(--ui-accent)
   font-weight 600
-.map-ticks > span[hidden]
-  display none
-.map-ticks
-  pointer-events none
+  opacity 1
 .map-ticks > span::before
   content ''
+  box-sizing border-box
   position absolute
   left 50%
-  top -15px
-  width 6px
-  height 6px
+  top -8px
+  width 5.5px
+  height 5.5px
   border-radius 50%
+  background var(--ui-panel)
+  border 1.5px solid var(--ui-muted)
+  transform translate(-50%, -50%)
+  transition transform .14s, border-color .14s, background .14s
+.map-ticks > span[data-unnamed]::before
+  width 3.5px
+  height 3.5px
+  border 0
   background var(--ui-muted)
-  transform translateX(-50%)
-.map-ticks > span.is-current::before
+  opacity .65
+.map-ticks > span.is-preview
+  color var(--ui-ink)
+  opacity 1
+.map-ticks > span.is-preview::before
+  width 7px
+  height 7px
+  border 1.5px solid var(--ui-accent)
   background var(--ui-accent)
+  opacity 1
+.map-ticks > span.is-current::before
+  opacity 0
+.map-ticks > span[data-collapsed]
+  color transparent
 .map-workspace
   display grid
   grid-template-columns minmax(0,1fr) 300px
+  grid-template-rows minmax(0,1fr)
   gap 12px
   padding 14px
   box-sizing border-box
-  height calc(100dvh - 128px)
   min-height 0
 .map-canvas,.map-panel
   border 1px solid var(--map-border)
   border-radius 12px
-  background var(--ui-surface)
+  background var(--map-panel)
 .map-canvas
   position relative
   min-width 0
   overflow hidden
-  background radial-gradient(ellipse at 50% 38%,var(--ui-hover),var(--ui-surface) 80%)
+  background var(--ui-page)
+.map-migration
+  position absolute
+  inset 0
+  width 100%
+  height 100%
+  pointer-events none
 .map-svg
+  position relative
   display block
   width 100%
   height 100%
   box-sizing border-box
   padding 0
   touch-action none
+  -webkit-tap-highlight-color transparent
   user-select none
   cursor grab
 .map-svg:active
   cursor grabbing
-.map-coasts path
-  fill var(--ui-hover)
-  stroke none
+.map-svg[aria-busy="true"]
+  cursor progress
+.map-retry
+  position absolute
+  left 50%
+  top 50%
+  transform translate(-50%, -50%)
+  padding 4px 12px
+.atlas-area, .atlas-city
+  cursor pointer
+.atlas-area.is-selected path, .atlas-area:focus-visible path
+  fill-opacity .56
+  stroke #fff1c4
+  stroke-width 1.5
+  vector-effect non-scaling-stroke
+.atlas-borders
+  fill none
+  stroke-linejoin round
+  stroke-linecap round
+  pointer-events none
+  path
+    vector-effect non-scaling-stroke
+.atlas-label
+  fill #fffef3
+  stroke #203c3f
+  stroke-width 2.5px
+  stroke-linejoin round
+  paint-order stroke
+  vector-effect non-scaling-stroke
+  font-weight 600
+  text-anchor middle
+  dominant-baseline central
+  pointer-events none
+  &[data-layer="countries"]
+    font-weight 700
+    stroke-width 3px
+  &[data-layer="terrain"]
+    fill #d9f2ef
+  &[data-layer="regions"]
+    fill #f9f2cd
+  &[data-capital]
+    fill #ffe9af
+  &[data-seat], &[data-route]
+    fill #fff1be
+.atlas-city
+  .atlas-label
+    pointer-events visiblePainted
+  &[data-coincident]:not(.is-selected) > *
+    visibility hidden
+  circle
+    fill #264746
+    stroke #fff7d5
+    stroke-width 1.3
+    vector-effect non-scaling-stroke
+  &[data-seat]:not(.is-selected):not(:focus-visible) circle
+    opacity 0
+  &.is-selected circle, &:focus-visible circle
+    fill #ffb547
+    stroke-width 2.5
+.world-map .atlas-city:focus, .world-map .atlas-area:focus
+  outline none
+.atlas-label[data-annotation]
+  cursor pointer
+  pointer-events visiblePainted
+  &.is-selected, &:focus-visible
+    fill #ffdf8e
+.map-svg [aria-disabled="true"], .map-svg [aria-disabled="true"] *
+  pointer-events none
+  cursor inherit
+.map-coasts
+  fill var(--map-land)
+  stroke var(--map-shelf)
+  stroke-width 8
+  stroke-linejoin round
+  paint-order stroke
+  pointer-events none
 .map-region
   cursor pointer
 .map-region path
   fill var(--region-color, #a8dfd7)
-  fill-opacity .16
+  fill-opacity .36
   stroke none
   transition fill-opacity .18s
+@supports (color: unquote('hsl(from red h s l)'))
+  :root[data-theme="day"] .map-region path
+    fill unquote('hsl(from var(--region-color) h calc(s + 20) calc(l + 5))')
 .map-region[data-inferred] path
-  fill-opacity .25
+  fill-opacity .28
 .map-region[data-inferred].is-selected path
-  fill-opacity .38
+  fill-opacity .5
 .map-region text
   fill var(--ui-ink)
   pointer-events none
 .map-region.is-selected path
-  fill-opacity .34
+  fill-opacity .58
 
 .map-region.is-selected text
   fill var(--ui-accent)
@@ -369,9 +595,36 @@ a:hover
   bottom 15px
   display flex
   gap 7px
+  [data-zoom="reset"]
+    display inline-flex
+    align-items center
+    gap 6px
+    padding 0 10px
+  [data-map-scale]
+    font-size var(--text-meta)
+    font-variant-numeric tabular-nums
 .map-panel
+  position relative
   padding 24px
   overflow-y auto
+  overscroll-behavior contain
+.map-close
+  float right
+  position sticky
+  top 0
+  margin-left 6px
+.map-nearby
+  display flex
+  flex-wrap wrap
+  gap 6px
+.map-nearby button
+  font-family var(--font-ui)
+  font-size var(--text-meta)
+  padding 4px 9px
+.map-nearby button[aria-pressed=true]
+  border-color var(--ui-link)
+  color var(--ui-link)
+  background var(--ui-link-wash)
 .map-panel h2
   margin 0 0 10px
   font-weight 500
@@ -388,73 +641,125 @@ a:hover
 .map-panel a
   overflow-wrap anywhere
 @media(max-width:1100px)
+  .map-layers label
+    padding 0 8px
   .map-workspace
     grid-template-columns minmax(0,1fr) 260px
   .map-panel
     padding 18px
-@media(max-width:800px)
+// Reserve a sidebar only if it leaves the map its full 2:1 width.
+@media(min-width:801px) and (max-aspect-ratio:2/1)
+  .map-workspace
+    position relative
+    grid-template-columns minmax(0,1fr)
+  .map-panel
+    display none
+    position absolute
+    bottom 84px
+    right 30px
+    width 300px
+    max-height 54%
+    box-sizing border-box
+    padding 18px
+  .has-selection .map-panel
+    display block
+@media(min-width:901px) and (min-aspect-ratio:4/3) and (max-aspect-ratio:2/1)
+  .map-workspace
+    max-height calc(50vw + 15px)
+    align-self center
+    height 100%
+    width 100%
+@media(max-width:900px)
   .map-timebar
-    min-height 60px
-    gap 6px
-    padding 4px 12px
+    flex-wrap wrap
+    row-gap 4px
+    justify-content center
+  .map-layers
+    margin-left 0
+@media(max-width:800px)
+  .world-map
+    height calc(100dvh - 54px)
+  .map-ticks > span::before
+    width 4.5px
+    height 4.5px
+  .map-ticks > span[data-unnamed]::before
+    width 3px
+    height 3px
+  .map-timebar
+    column-gap 6px
+    padding 6px 12px
   .map-slider
-    margin 0 20px
+    margin 0 2px
   .map-workspace
     display block
-    height auto
-    min-height 0
+    position relative
     padding 10px
   .map-canvas
-    height calc(100dvh - 134px)
-    min-height 0
+    height 100%
   .map-panel
-    margin-top 10px
-    overflow visible
-    padding 20px
+    display none
+    position absolute
+    left 18px
+    right 18px
+    bottom 18px
+    max-height 36dvh
+    box-sizing border-box
+    padding 14px 16px
+    border-color var(--ui-line)
+  .has-selection .map-panel
+    display block
+  .map-panel h2
+    margin-bottom 4px
+  .map-panel p
+    margin 5px 0
   .map-zoom
     right 10px
+    top 10px
+    bottom auto
+  .map-zoom button,.map-panel button
+    min-width 44px
+    min-height 44px
 
 @media(prefers-reduced-motion:reduce)
   .map-region path
     transition none
-.map-slider input[type=range]
-  appearance none
-  -webkit-appearance none
-  height 34px
-  background transparent
 .map-slider input[type=range]::-webkit-slider-runnable-track
-  height 3px
-  border-radius 2px
-  background var(--ui-line)
+  height 4px
+  border-radius 999px
+  background transparent
 .map-slider input[type=range]::-moz-range-track
-  height 3px
-  border-radius 2px
-  background var(--ui-line)
+  height 4px
+  border-radius 999px
+  background transparent
 .map-slider input[type=range]::-webkit-slider-thumb
   appearance none
   -webkit-appearance none
-  width 14px
-  height 14px
-  margin-top -5.5px
+  width 13px
+  height 13px
+  margin-top -4.5px
   border-radius 50%
   background var(--ui-accent)
-  border 2px solid var(--ui-hover)
-  box-shadow 0 0 0 1px var(--ui-accent)
+  border 2px solid var(--ui-panel)
+  box-shadow 0 0 0 1.5px var(--ui-accent), 0 1px 4px rgba(0,0,0,.25)
+  transition transform .12s
+.map-slider input[type=range]:hover::-webkit-slider-thumb
+  transform scale(1.12)
 .map-slider input[type=range]::-moz-range-thumb
-  width 12px
-  height 12px
+  width 11px
+  height 11px
   border-radius 50%
   background var(--ui-accent)
-  border 2px solid var(--ui-hover)
+  border 2px solid var(--ui-panel)
+  box-shadow 0 0 0 1.5px var(--ui-accent), 0 1px 4px rgba(0,0,0,.25)
 .map-region:focus
   outline none
 .map-region:focus-visible path
   fill-opacity .45
 .map-boundaries
   pointer-events none
-.map-boundaries path
+.map-boundaries path,.map-boundaries use
   fill none
-  stroke var(--ui-muted)
+  stroke var(--map-shore)
   stroke-width 1.15
   stroke-linejoin round
   stroke-linecap round
@@ -466,42 +771,41 @@ a:hover
   stroke var(--boundary-accent, #d0f3ed)
   stroke-width 1.5
 .map-city
-  cursor pointer
+  pointer-events none
   outline none
-.map-city-hit
-  fill transparent
+.map-city-ring
+  fill var(--map-halo)
+  stroke var(--map-gold)
+  stroke-width 1.6
+  visibility hidden
 .map-city-dot
   opacity 0
   fill var(--ui-accent)
-  stroke var(--ui-surface)
+  stroke var(--map-halo)
   stroke-width 1.3
   vector-effect non-scaling-stroke
-.map-city text
-  fill var(--ui-ink)
-  stroke var(--ui-surface)
-  stroke-width 2.5px
+.map-city text,.map-region text,.map-barrier text,.map-area-label
+  stroke var(--map-halo)
+  stroke-width 3px
   paint-order stroke
   stroke-linejoin round
+.map-city text
+  fill var(--ui-ink)
+  font-weight 600
   visibility hidden
   pointer-events none
-.map-city.is-nearby .map-city-dot
+.map-city.is-nearby:not(.is-covered) .map-city-dot
   opacity 1
-.map-city.show-label text
+.map-city.is-nearby:not(.is-covered) text,.map-city.is-selected .map-city-ring
   visibility visible
-  pointer-events auto
-.map-city.is-selected .map-city-dot,.map-city:focus .map-city-dot
-  opacity 0
-  fill var(--ui-ink)
-  stroke var(--ui-accent)
-  stroke-width 2
+.map-city.is-selected .map-city-dot
+  opacity 1
+  fill var(--map-gold)
+  stroke none
 
 .map-area-label
   fill: var(--ui-ink)
   cursor: pointer
-  paint-order: stroke
-  stroke: var(--ui-surface)
-  stroke-width: 3px
-  stroke-linejoin: round
   &:hover, &:focus
     fill: var(--ui-accent)
 
@@ -544,26 +848,29 @@ a:hover
 
 .map-terrain
   pointer-events none
-.map-terrain path
+.map-terrain-mountain,.map-terrain-river,[data-map-static] path
   vector-effect non-scaling-stroke
 .map-terrain-mountain
-  fill none
-  stroke currentColor
-  stroke-width .7
-  opacity .4
+  fill var(--map-ridge)
+  stroke var(--map-shade)
+  stroke-linejoin round
+  stroke-width .65
+.map-terrain-shade
+  fill var(--map-shade)
+  stroke none
 .map-terrain-river
   fill none
-  stroke #739eaf
-  stroke-width 1
-  opacity .8
+  stroke var(--map-river)
+  stroke-width 1.3
+  stroke-linejoin round
 .map-terrain-plateau
-  fill #b8a886
-  fill-opacity .07
+  fill var(--map-shade)
+  fill-opacity .16
   stroke none
 
 .map-migration-land path
-  fill var(--ui-hover)
-  stroke var(--ui-muted)
+  fill var(--map-land)
+  stroke var(--map-shore)
   stroke-width 1.15
   stroke-linejoin round
   vector-effect non-scaling-stroke
@@ -599,6 +906,6 @@ a:hover
   fill var(--ui-muted)
   font-size 17px
 
-// Shared collision handling also applies during territorial transitions.
-.world-map .map-svg text[data-label-hidden]
+// The SVG <use> copies at the seam only contain the viewport subtree.
+[data-map-viewport] text[data-label-hidden]
   visibility hidden !important

@@ -121,6 +121,8 @@ function buildWorldMap({geometry, earth, countries, events}) {
     for(const [side,state] of [['before',prior],['after',c]]){
       if(!Array.isArray(t[side]) || new Set(t[side]).size!==t[side].length || t[side].some(id=>!state.regions.some(r=>r.shape===id)))fail('过渡引用不属于相邻截面 '+c.id);
     }
+    if(t.origins!==undefined&&(!Array.isArray(t.origins)||!t.origins.length||new Set(t.origins).size!==t.origins.length||
+      t.origins.some(id=>!prior.regions.some(r=>r.shape===id))))fail('过渡起点不属于旧疆域 '+c.id);
     if(!t.before.length || (t.kind==='split'&&t.after.length<2) || (t.kind==='transfer'&&!t.after.length) || (t.kind==='collapse'&&t.after.length))fail('过渡类型与区域不匹配 '+c.id);
   }
   const basemaps={};

@@ -1,13 +1,15 @@
 ---
 translation_of: "worldview/countries/entries/高地王国.md"
-source_revision: "0674cbbd37cf517ced2403913cf5f18994823e8182a50286556cb9fe363c781b"
+source_revision: "e6ef07870e23680a5fcae5e4d5c794b5c51ca8148c207e71ae199f7a1be13223"
 ---
 
 The Highlands Kingdom was a state on the Southern Continent. [Leonard](../../../characters/entries/伦纳德·米切尔/) described it as an offshoot of the [Balam Empire](拜朗帝国.html). (*Lord of Mysteries*, vol. 1, ch. 161.)
 
 ## Cities and regions
 
-- **Raklev** was one of the wealthier parts of the Star Highlands and a base for the kingdom’s rule over the plateau. Its city lies near Lake Dalsh. During *Circle of Inevitability*, Raklev was a Feysac colony where merchants from [Loen](鲁恩王国.html) were allowed to trade. (*Circle of Inevitability*, vol. 5, chs. 25–26.)
+- **The Star Highlands.** The worship of Death was widespread before the Highlands Kingdom was founded and particularly strong around Raklev. Traces of that worship survive in local customs. (*Circle of Inevitability*, vol. 5, ch. 25.)
+- **Lake Dalsh** is sacred to the highlanders around Raklev. Its clear water reflects distant snow peaks. A walk along the shore leads to the outskirts of Raklev. (*Circle of Inevitability*, vol. 5, ch. 25.)
+- **Raklev** was one of the wealthier parts of the Star Highlands and a base for the kingdom’s rule over the plateau. The city of Raklev lies beside Lake Dalsh. From the opposite shore, travelers can see the city. During *Circle of Inevitability*, Raklev was a Feysac colony where merchants from [Loen](鲁恩王国.html) were allowed to trade. (*Circle of Inevitability*, vol. 5, chs. 25–26.)
 - **Rapus**, also called the City of White, lies in the Star Highlands and was once an important city of the Highlands Kingdom. During *Circle of Inevitability* it was an Intis colony. (*Circle of Inevitability*, vol. 3, chs. 37 and 39.)
 
 ## Society and culture
@@ -26,7 +28,7 @@ In Rapus, [Lumian](../../../characters/entries/卢米安·李/) saw shops sellin
 
 ## Economy
 
-Raklev was known for rich mineral deposits. Its mines were located away from Lake Dalsh, which local residents held sacred. (*Circle of Inevitability*, vol. 5, ch. 25, account of the region during the story.)
+Raklev was known for rich mineral deposits. Its mines were located away from Lake Dalsh. (*Circle of Inevitability*, vol. 5, ch. 25, account of the region during the story.)
 
 ## Foreign relations
 

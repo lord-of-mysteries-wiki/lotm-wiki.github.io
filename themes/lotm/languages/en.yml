@@ -32,23 +32,24 @@ entry_time_evidence: Time evidence
 
 # Historical map
 map_title: "World map"
-map_play: "Play history"
-map_pause: "Pause"
-map_era: "Select epoch"
 map_date: "Historical checkpoint"
+map_layers: "Map layers"
+map_layer_terrain: "Terrain"
+map_layer_regions: "Regions"
+map_layer_countries: "Countries"
+map_layer_cities: "Cities"
+map_hide_layers: "Show base map only"
+map_restore_layers: "Restore layers"
 map_previous: "Previous checkpoint"
 map_next: "Next checkpoint"
-map_empty: "Territorial extent in this period remains unverified."
-map_outline: "Schematic coastlines and boundaries"
 map_source: "Sources and scope"
 map_boundary_inferred: "Inferred territory"
-map_entry: "View country entry"
 map_event: "Historical event"
 map_select: "Countries and regions"
-map_regions: "On this map"
 map_zoom_in: "Zoom in"
 map_zoom_out: "Zoom out"
 map_reset: "Reset view"
+map_retry: "Map failed to load. Retry"
 map_north: "Northern Continent"
 map_south: "Southern Continent"
 map_east: "Eastern Continent"
@@ -64,18 +65,16 @@ map_era_3: "Epoch 3"
 map_era_4: "Epoch 4"
 map_era_5: "Epoch 5"
 map_west: Western Continent
-
-map_city_schematic: "Schematic city location"
-map_city_entry: "View city information"
-
-map_legend: "Legend"
-map_hover_hint: "Hover or select a country or region to preview its entry."
+map_city_schematic: "Approximate location"
+map_related_site: "Reconstructed site · See {place}"
+map_hover_hint: "Hover to preview or click to pin. Zoom to {region}%% for regions, or to {city}%% with Cities enabled for city entries."
+map_close: "Close map preview"
+map_nearby: "Nearby places"
 map_preview_entry: "Read full entry"
 
 map_era_0: "Prehistory"
 map_prehistory: "Prehistory"
 map_earth: "Prehistory"
-map_earth_note: "Prehistoric geography"
 map_earth_info: "Continents and seas in prehistory."
 
 map_midsea: "Midseashire"
@@ -88,16 +87,7 @@ pathway_symbol_credit: "Symbol reference (simplified vector adaptation)"
 pathway_symbol_label: "Symbol"
 
 worldview_creatures: Extraordinary creatures
-
-map_date_inferred: inferred
-
 map_year_format: "{year}"
-
-map_month_format: "{year}-{month}"
-
-map_day_format: "{year}-{month}-{day}"
-
-map_year_range_format: "Years {start}–{end}"
 
 wiki_related: Related entries
 wiki_related_characters: People

@@ -1,13 +1,13 @@
 ---
 translation_of: "worldview/countries/entries/特伦索斯特帝国.md"
-source_revision: "7433bc745d9d05cd82cf2435244dc117e8d1d19409e61ef51866ca2b7b6d76a6"
+source_revision: "e53610ef0145264270839539df35faa25fd6f861a361e431c98db03b179e85fa"
 ---
 
 The Trunsoest Empire was a Fourth Epoch empire on the Northern Continent ruled by the Night Emperor, [Trunsoest](../../../characters/entries/特伦索斯特/). It emerged from the division of the Tudor–Trunsoest United Empire and coexisted with the [Tudor Empire](图铎帝国.html) and the restored Solomon Empire. (*Lord of Mysteries*, vol. 4, ch. 11.)
 
 ## Geography
 
-- **Backlund.** Saint Samuel served as the [Church of the Evernight Goddess](../../organizations/黑夜女神教会/)’s archbishop in Backlund under the Trunsoest Empire and helped spread the faith. A bishop said that Samuel entered the goddess’s divine kingdom and became an angel during his lifetime. (*Lord of Mysteries*, vol. 4, ch. 55.)
+- **Backlund** was the capital of the Trunsoest Empire. (Cuttlefish That Loves Diving, [“Mysteries Background and Settings Collection (8)”](https://mp.weixin.qq.com/s/kGYEpGyr4ftQ8i2BxB3THA), September 14, 2020.) Saint Samuel served as the [Church of the Evernight Goddess](../../organizations/黑夜女神教会/)’s archbishop in Backlund under the Trunsoest Empire and helped spread the faith. A bishop said that Samuel entered the goddess’s divine kingdom and became an angel during his lifetime. (*Lord of Mysteries*, vol. 4, ch. 55.)
 
 ## Society and culture
 
