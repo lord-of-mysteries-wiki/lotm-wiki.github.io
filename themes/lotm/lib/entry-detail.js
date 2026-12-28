@@ -3,6 +3,7 @@ const {stripHTML,unescapeHTML}=require('hexo-util');
 const {createCharacterReferences}=require('./character-references');
 const {eventReferences,shortEventSource}=require('../../../tools/lib/event-references');
 const plain=html=>unescapeHTML(stripHTML(html)).trim();
+const placeName=item=>plain(item).match(/^([^：:]{1,24})[：:]/)?.[1];
 const placeholder=html=>/^(?:待核实|待补充|待考证|待整理|暂无资料)[。.]?$/.test(plain(html));
 function sections(html){
   return String(html||'').split(/(?=<h2\b)/i).filter(Boolean).map(part=>{
@@ -15,8 +16,17 @@ function cleanPlaceholders(html){
 }
 function createEntryDetail(page,kind,labels={}){
   // Source documents stay untouched. Only empty scaffold blocks are omitted.
+  const places=new Set();
   let html=sections(page.content).map(section=>{
-    const body=cleanPlaceholders(section.body);
+    let body=cleanPlaceholders(section.body);
+    if(kind==='country'&&['城市与地区','地理与疆域'].includes(section.title)){
+      body=body.replace(/<li>[\s\S]*?<\/li>/gi,item=>{
+        const name=placeName(item);
+        if(!name||places.has(name)||/[\s"'&<>#]/.test(name))return item;
+        places.add(name);
+        return item.replace(/^<li>/,'<li id="地点-'+name+'">');
+      });
+    }
     if(!plain(body)&&!/<(?:img|video|audio)\b/i.test(body))return '';
     return (section.title==='简介'?'':section.heading)+body;
   }).join('');
@@ -56,4 +66,4 @@ function createEntryDetail(page,kind,labels={}){
   }
   return {body:main.join(''),notes:notes.join(''),references,fallback:kind==='event'?shortEventSource(page):''};
 }
-module.exports={createEntryDetail};
+module.exports={createEntryDetail,entrySections:sections,placeName};

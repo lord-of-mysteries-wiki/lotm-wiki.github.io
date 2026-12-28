@@ -1,9 +1,11 @@
 ---
 translation_of: "worldview/organizations/月城/index.md"
-source_revision: "98f66a52ccff2a58064a141cbc81003146207b3b5c2180fbae210adfcc0557f2"
+source_revision: "321bad8714c7346d333c57a307850107f2a6c2e3dba3fde166d471b15758f16a"
 ---
 
-Moon City lies at the eastern edge of the [Forsaken Land of the Gods](../../countries/entries/神弃之地.html), near the barrier of gray-white fog. It once belonged to the Sanguine, whose civilization there had long since fallen. Its later residents were sent by the Sun God to watch and explore the fog. By the time Klein arrived, they had held their post for 3,722 years. (*Lord of Mysteries*, vol. 6, chs. 62, 68.)
+Moon City lies at the eastern edge of the [Forsaken Land of the Gods](../../countries/entries/神弃之地.html). A short distance east of the city, a barrier of gray-white fog stretches from the ground to the sky. (*Lord of Mysteries*, vol. 6, chs. 60, 72.)
+
+Moon City once belonged to the Sanguine. After their civilization there fell, the Sun God sent the ancestors of the present inhabitants to guard the fog and explore it. By the time Klein arrived, the people of Moon City had kept watch for 3,722 years. (*Lord of Mysteries*, vol. 6, chs. 62, 68.)
 
 ## The city and its Beyonders
 

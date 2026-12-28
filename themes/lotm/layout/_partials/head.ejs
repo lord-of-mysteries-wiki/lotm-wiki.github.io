@@ -1,7 +1,7 @@
 <head>
   <% const entryDetail=wiki_is_entry(page) || page.timeline_event || page.creature_profile || /^(?:artifacts|worldview\/countries)\/entries\//.test(String(page.path || '')); %>
   <meta charset="utf-8">
-  <% if (page.home) { %><script defer src="<%= url_for('/js/map-geometry.js?v=coast-frame-8') %>"></script><script defer src="<%= url_for('/js/map-data.js?v=coast-frame-8') %>"></script><script defer src="<%= url_for('/js/map-terrain.js') %>"></script><script defer src="<%= url_for('/js/map-transition.js?v=continuous-9') %>"></script><script defer src="<%= url_for('/js/world-map.js?v=coast-frame-13') %>"></script><% } %>
+  <% if (page.home) { %><link rel="preload" as="image" type="image/webp" href="<%= url_for(world_map_overview()) %>" fetchpriority="high"><script defer src="<%= url_for('/js/map-geometry.js?v=coast-frame-8') %>"></script><script defer src="<%= url_for('/js/map-data.js?v=atlas-local-6') %>"></script><script defer src="<%= url_for('/js/map-terrain.js?v=relief-2') %>"></script><script defer src="<%= url_for('/js/map-migration.js?v=2') %>"></script><script defer src="<%= url_for('/js/map-transition.js?v=atlas-local-16') %>"></script><script defer src="<%= url_for('/js/world-map.js?v=atlas-local-16') %>"></script><% } %>
   <% if (page.pathway_page) { %><script defer src="<%= url_for('/js/pathway-page.js') %>"></script><% } %>
   <% if (page.feedback_page) { %><script defer src="<%= url_for('/js/feedback-frame.js') %>"></script><% } %>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
   <link rel="alternate" hreflang="en" href="<%= url_for('/' + languagePair.en) %>">
   <script defer src="<%= url_for('/js/language-switch.js') %>"></script>
   <% } %>
-  <% if(page.home){ %><link rel="stylesheet" href="<%= url_for('/css/styles.css?v=inferred-borders-11') %>"><% } else { %><%- css('css/styles') %><% } %>
+  <% if(page.home){ %><link rel="stylesheet" href="<%= url_for('/css/styles.css?v=atlas-local-2') %>"><% } else { %><%- css('css/styles') %><% } %>
   <% if (page.relationship_graph) { %>
   <link rel="stylesheet" href="<%= url_for('/relationships/graph.css') %>?v=2">
   <% } %>

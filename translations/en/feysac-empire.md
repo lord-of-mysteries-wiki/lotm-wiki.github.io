@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/弗萨克帝国.md"
-source_revision: "aa30f432cfea8004943f1bc88bd7a031b00201f683d5930d1fd7c1a0b7144a4f"
+source_revision: "d5c08daad5cfde73edf1fba63ed88ae449c1c0d04761dbf107ab6bb640ac8a11"
 ---
 
 The Feysac Empire is a country in the northern part of the Northern Continent. Roselle placed Feysac in the north in his diary. (*Lord of Mysteries*, vol. 1, chs. 4, 21.)
@@ -10,11 +10,12 @@ The Feysac Empire is a country in the northern part of the Northern Continent. R
 The Antares Mountains, formerly known as the Northern Spine, lie in Feysac. The ascetic [Snowman](../../../characters/entries/斯诺曼/) spoke of remnants of the giants in the mountains before the Cataclysm. The Midseashire Sea extends northeast through Feysac into the North Sea. The waters contain many islands and are home to polar bears and seals. (*Lord of Mysteries*, vol. 2, ch. 93 and vol. 5, ch. 118.)
 
 - **St. Millom** is the capital, on the shore of the Midseashire Sea. (*Lord of Mysteries*, vol. 7, ch. 52.)
-- **Indo** is a Feysac port on the same sea and the birthplace of Father Utravsky. (*Lord of Mysteries*, vol. 2, ch. 93.)
-- **Routh** is a city on the east coast. A former sailor in Pritz Harbor mentioned merchant ships from the city. (*Lord of Mysteries*, vol. 3, ch. 8.)
+- **Indo** is a Feysac port on the northern shore of the Midseashire Sea and the birthplace of Father Utravsky. (*Lord of Mysteries*, vol. 2, ch. 93.)
+- **Routh** lies on the east coast of mainland Feysac. Merchant ships sail from the city. (*Lord of Mysteries*, vol. 3, ch. 8.)
 - **Sonia Island** is the largest island in the Sonia Sea, north-northwest of the Rorsted Archipelago. Feysac took it from [Loen](鲁恩王国.html) during the Twenty Years’ War. (*Lord of Mysteries*, vol. 3, ch. 52.)
-- **The Gargas Archipelago** lies far out in the Sonia Sea and was Feysac’s easternmost colony at the time. Its capital, Nas, was called the White City for the white stone used in many of its buildings. Temperatures remained only a few degrees above freezing in April, and whaling and whale-oil production were well developed. (*Lord of Mysteries*, vol. 2, ch. 243 and vol. 3, chs. 119, 152–153.)
-- **The Great Twilight Hall** is the seat of the [Church of the God of Combat](../../organizations/战神教会/). Roselle identified it as a former residence of the Giant King [Aurmir](../../../characters/entries/奥尔米尔/). (*Lord of Mysteries*, vol. 2, ch. 248 and vol. 3, ch. 167.)
+- **The Gargas Archipelago**, Feysac’s easternmost colony, lies in the eastern Sonia Sea north of Tuscat Island. A sea route northeast of the islands leads into the ruins of the war of the gods. (*Lord of Mysteries*, vol. 2, ch. 243 and vol. 3, chs. 119, 152, 200.)
+- **Nas** is the capital and a port of the Gargas Archipelago. A whaling route runs east from the harbor. Known as the White City, Nas has mostly white buildings, and stone is a common building material. Even in April, temperatures are only a few degrees above freezing. Whaling and whale oil production are major local industries. (*Lord of Mysteries*, vol. 3, chs. 152–153, 156.)
+- **The Great Twilight Hall** stands outside St. Millom and is the seat of the [Church of the God of Combat](../../organizations/战神教会/). In his diary, Roselle identified it as a former residence of the Giant King [Aurmir](../../../characters/entries/奥尔米尔/). (*Lord of Mysteries*, vol. 2, ch. 248, vol. 3, ch. 167, and vol. 6, ch. 116.)
 
 ## Government and religion
 

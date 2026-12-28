@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/费内波特.md"
-source_revision: "80303c988dc16d421e09c2513802a66238be1f47df30888ca91fa071c388ac71"
+source_revision: "8584314b2e07c27760f9d2ce10577d16ce7881dd22e8a3368d621e7e21551fb8"
 ---
 
 Feynapotter is a kingdom south of [Loen](鲁恩王国.html) on the Northern Continent. It borders Loen directly at Desi Bay, a third of which belongs to Feynapotter. (*Lord of Mysteries*, vol. 1, chs. 4, 106 and vol. 5, ch. 139.)
@@ -9,11 +9,14 @@ Feynapotter is a kingdom south of [Loen](鲁恩王国.html) on the Northern Cont
 
 Most of the dry plateau at the beginning of the Hornacis Mountains belongs to Feynapotter. The west of the plateau belongs to [Intis](因蒂斯.html), and the eastern part to Loen. (*Lord of Mysteries*, vol. 2, ch. 2.)
 
-- **Feynapotter City** is the capital, on the plateau and home to Plateau University. (*Circle of Inevitability*, vol. 4, ch. 121.)
-- **Port Colla** is on the country’s southernmost coast. It is the main port for Southern Continent trade and a principal base of the Harvest Fleet. Arable land and pasture are scarce. Local food production generally covers resident needs, and the port imports substantial supplies for travelers. (*Circle of Inevitability*, vol. 4, ch. 121.)
-- **Hanth Island**, a Feynapotter colony in the Berserk Sea, has a natural deepwater harbor. [Lugano](../../../characters/entries/卢加诺·托斯卡诺/) described it as one of the kingdom’s principal transit ports based on a travel guide and travelers’ accounts. (*Circle of Inevitability*, vol. 4, chs. 126–127.)
-- **Gaia Province** is coastal, with its seat at Toller. The Dariège Mountains are known as the Pylaes Mountains in Feynapotter. (*Circle of Inevitability*, vol. 3, ch. 133 and vol. 4, chs. 46, 56.)
-- **Port Santa** is in Gaia in the northwest. A commercial route from Port Gati in Intis reaches it by way of the archipelagos in the Fog Sea. (*Circle of Inevitability*, vol. 4, chs. 1, 16.)
+- **Feynapotter City**, the capital, stands on a plateau and is home to Plateau University. (*Circle of Inevitability*, vol. 4, ch. 121.)
+- **Port Colla** lies on the kingdom’s southernmost coast. It is one of Feynapotter’s main ports for trade with the Southern Continent and one of the principal bases of the Harvest Fleet. Arable land and pasture are scarce. Local food production generally covers resident needs, and the port imports substantial supplies for travelers. (*Circle of Inevitability*, vol. 4, ch. 121.)
+- **Hanth Island** lies in the [Berserk Sea](狂暴海.html). It was already a colony thirty years after Roselle found the safe route to the Southern Continent. (*Circle of Inevitability*, vol. 4, ch. 126.)
+- **Port Hanth** is the island’s natural deepwater harbor. Ships bound for West Balam can take on coal and water and clean their machinery here. During the events of *Circle of Inevitability*, [Lugano](../../../characters/entries/卢加诺·托斯卡诺/) learned from a travel guide and accounts aboard ship that the harbor was one of Feynapotter’s principal ports of call. (*Circle of Inevitability*, vol. 4, chs. 126–127 and 133.)
+- **Gaia Province** is coastal, with its seat at Toller. (*Circle of Inevitability*, vol. 3, ch. 133 and vol. 4, ch. 46.)
+- **The Dariège Mountains** are known in Feynapotter as the Pylaes Mountains. Shepherds cross the passes to reach the lowland pastures of Gaia and neighboring provinces. (*Circle of Inevitability*, vol. 4, chs. 40 and 56.)
+- **Port Santa** lies in Gaia Province in northwestern Feynapotter, southwest of the Dariège Mountains. Broad pastures, towns, and villages stretch across the plains between the port and the mountains. Merchant ships from Port Gati in [Intis](因蒂斯.html) can sail to the Fog Sea Archipelago and then turn south for Port Santa. (*Circle of Inevitability*, vol. 4, chs. 1, 16 and 40.)
+- **Milo Village** lies on the coast north of Port Santa, at the foot of a spur of the Dariège Mountains. The sea prayer ritual practiced by the villagers’ ancestors may predate the fall of the Tudor Empire. The Church of the Earth Mother once destroyed the village, breaking the transmission of many of its traditions. (*Circle of Inevitability*, vol. 4, chs. 53, 70 and 75.)
 - **Seville** is on the Feynapotter side of Desi Bay. Stelyn planned to spend the New Year there and had heard it was scenic. (*Lord of Mysteries*, vol. 2, ch. 217.)
 
 ## Government and military

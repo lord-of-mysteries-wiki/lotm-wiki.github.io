@@ -32,23 +32,24 @@ entry_time_evidence: 时间依据
 
 # Historical map
 map_title: "世界地图"
-map_play: "播放历史节点"
-map_pause: "暂停播放"
-map_era: "选择纪元"
 map_date: "历史节点"
+map_layers: "地图图层"
+map_layer_terrain: "地形"
+map_layer_regions: "地区"
+map_layer_countries: "国家"
+map_layer_cities: "城市"
+map_hide_layers: "只看底图"
+map_restore_layers: "恢复图层"
 map_previous: "上一个节点"
 map_next: "下一个节点"
-map_empty: "此时期的势力范围待考。"
-map_outline: "轮廓与疆界示意"
 map_source: "来源与适用范围"
 map_boundary_inferred: "推演疆域"
-map_entry: "查看国家词条"
 map_event: "历史事件"
 map_select: "国家与地区"
-map_regions: "当前地图"
 map_zoom_in: "放大地图"
 map_zoom_out: "缩小地图"
 map_reset: "重置视图"
+map_retry: "地图加载失败，点击重试"
 map_north: "北大陆"
 map_south: "南大陆"
 map_east: "东大陆"
@@ -64,18 +65,16 @@ map_era_3: "第三纪"
 map_era_4: "第四纪"
 map_era_5: "第五纪"
 map_west: 西大陆
-
-map_city_schematic: "城市位置示意"
-map_city_entry: "查看城市资料"
-
-map_legend: "图例"
-map_hover_hint: "悬停或点选国家、地区，查看词条。"
+map_city_schematic: "位置示意"
+map_related_site: "推演点位 · 参见「{place}」"
+map_hover_hint: "悬停预览，点击固定。放大到 {region}%% 可查看地区词条，放大到 {city}%% 并勾选「城市」可查看城市词条。"
+map_close: "关闭地图预览"
+map_nearby: "附近地点"
 map_preview_entry: "查看词条"
 
 map_era_0: "史前"
 map_prehistory: "史前"
 map_earth: "史前"
-map_earth_note: "史前地理"
 map_earth_info: "史前时期的大陆与海域。"
 
 map_midsea: "间海"
@@ -88,16 +87,7 @@ pathway_symbol_credit: "标志原图（本站简化矢量描摹）"
 pathway_symbol_label: "标志"
 
 worldview_creatures: 非凡生物
-
-map_date_inferred: 推定
-
 map_year_format: "{year}年"
-
-map_month_format: "{year}年{month}月"
-
-map_day_format: "{year}年{month}月{day}日"
-
-map_year_range_format: "{start}–{end}年"
 
 wiki_related: 相关词条
 wiki_related_characters: 相关人物

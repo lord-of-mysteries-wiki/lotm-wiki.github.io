@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/所罗门帝国.md"
-source_revision: "e7d6a8ab2513de7508c5fd068dda523cec5cf1f04cae20e37dcd42d43a84ec0c"
+source_revision: "bc333e072468e07f1839e15009dcbd974b293dac88359d5d00f1b5316e41fd56"
 ---
 
 The Solomon Empire was a Fourth Epoch empire on the Northern Continent. Its history is divided into the First and Second Empires. The return of the Black Emperor broke up the joint rule of Tudor and [Trunsoest](../../../characters/entries/特伦索斯特/) and reopened the contest for the Northern Continent. (*Lord of Mysteries*, vol. 4, ch. 11 and vol. 5, ch. 191, historical chronicle.)
@@ -10,6 +10,11 @@ The Solomon Empire was a Fourth Epoch empire on the Northern Continent. Its hist
 During the First Empire, the gods continued to hold earthly realms of their own, mostly in poorer regions. They retained their power bases while recognizing the emperor’s rule. Mobet believed that [Solomon](../../../characters/entries/所罗门/) spared the Southern Continent to preserve the balance of power. Death united the Harvest Plains and Ancient Forest and founded the [Kingdom of Balam](拜朗帝国.html). (*Lord of Mysteries*, vol. 5, ch. 119, Mobet’s recollections of the First Empire.)
 
 Fifth Epoch historians proposed that the Hornacis mountain range and the [Feynapotter Highlands](费内波特.html) formed the border with the [Tudor Empire](图铎帝国.html). The range’s extension into West Vilas County may have been contested. The historians did not establish which period of coexistence their reconstruction applied to. (*Lord of Mysteries*, side story “An Ordinary Person’s Daily Life,” part 2.)
+
+## Cities and regions
+
+- **The former capital of the First Empire** stood on the southern shore of the Midseashire Sea, where the Hornacis Mountains begin. Its name and the date of its abandonment are unknown. (Cuttlefish That Loves Diving, [“Mysteries Background and Settings Collection (8)”](https://mp.weixin.qq.com/s/kGYEpGyr4ftQ8i2BxB3THA), September 14, 2020.)
+- **St. Millom** was the capital of the Second Empire. Its territory roughly matched that of Fifth Epoch [Feysac](弗萨克帝国.html), including the northern shore of the Midseashire Sea and the lands north of the Amanda Mountains. (Cuttlefish That Loves Diving, [“Mysteries Background and Settings Collection (8)”](https://mp.weixin.qq.com/s/kGYEpGyr4ftQ8i2BxB3THA), September 14, 2020.)
 
 ## Government and military
 

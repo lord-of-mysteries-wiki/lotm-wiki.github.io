@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/history/西大陆封印.md"
-source_revision: "365b4bfd29984494a19b5a72eed486bb2eeb2df7efa5b92b2e18c8af6cc00786"
+source_revision: "5530b8823ead7f58279037003a79fead553e4b4f92ffcbd7143936dff0b17d77"
 ---
 
 The seal of the Western Continent was a barrier left by the Celestial Worthy to confine seven sefirot there. (*Circle of Inevitability*, vol. 7, ch. 55.)
@@ -23,7 +23,7 @@ The [Master of the Shadow Cottage](../../characters/entries/暗庐主人/) summo
 
 ## Signs of Penglai
 
-An armored phantom described Penglai as a lost immortal mountain of the East Sea and reported that corpses from Penglai had drifted down the river. [Franca](../../characters/entries/芙兰卡/) took this as a sign that Penglai had reappeared. (*Circle of Inevitability*, vol. 3, ch. 176 and vol. 7, ch. 55.)
+An armored phantom reported that corpses from [Penglai](../countries/entries/西大陆.html#城市与地区) had drifted down the river. [Franca](../../characters/entries/芙兰卡/) took this as a sign that Penglai had reappeared. (*Circle of Inevitability*, vol. 3, ch. 176 and vol. 7, ch. 55.)
 
 ## Lifting the seal
 
