@@ -16,7 +16,7 @@ const at = node => node.getAttribute('transform').match(/translate\(([^)]+)\)/)[
 const line = node => node.getAttribute('d');
 const paths = group => all(group,'path').map(line).join('');
 const viewBox=[0,0,1774,887];
-const wrap = body => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+viewBox.join(' ')+'" width="'+(viewBox[2]*3)+'" height="'+(viewBox[3]*3)+'" stroke-linejoin="round" stroke-linecap="round">'+body+'</svg>';
+const wrap = (body,scale=3) => '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+viewBox.join(' ')+'" width="'+(viewBox[2]*scale)+'" height="'+(viewBox[3]*scale)+'" stroke-linejoin="round" stroke-linecap="round">'+body+'</svg>';
 function worldSvg(doc){
   const svg=doc.querySelector('svg[viewBox="'+viewBox.join(' ')+'"]');
   assert(svg && !svg.querySelector('script,foreignObject,image,style'));
@@ -58,6 +58,33 @@ function relief(terrain) {
   }
   // The offline terrain is already projected into the shared atlas frame.
   return wrap(art.innerHTML);
+}
+
+// Compare the uncompressed drawings. Separate WebP encodes would introduce
+// differences on every coastline, not just the island lost at the end of II.
+async function islandPatch(earlier,later){
+  const {data,info}=await sharp(earlier).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const base=await sharp(later).ensureAlpha().raw().toBuffer();
+  assert.equal(base.length,data.length);
+  const {width,height}=info;
+  let left=width,top=height,right=0,bottom=0;
+  for(let y=0,i=0;y<height;y++)for(let x=0;x<width;x++,i+=4){
+    // Allow one level of rounding on antialiased edges. Transparent pixels
+    // keep neighbouring islands and the sea on the same continuous surface.
+    if(Math.abs(data[i]-base[i])<=1&&Math.abs(data[i+1]-base[i+1])<=1&&Math.abs(data[i+2]-base[i+2])<=1){
+      data[i+3]=0;
+      continue;
+    }
+    left=Math.min(left,x);top=Math.min(top,y);
+    right=Math.max(right,x+1);bottom=Math.max(bottom,y+1);
+  }
+  assert(right>left&&bottom>top&&(right-left)*(bottom-top)<width*height/10,
+    '第二纪末地形差异已超出初始岛局部范围，请复核底图');
+  const scale=width/viewBox[2];
+  const rect={left,top,width:right-left,height:bottom-top};
+  const box=[left,top,rect.width,rect.height].map(n=>n/scale);
+  const image=await sharp(data,{raw:info}).extract(rect).webp({quality:91,effort:5,smartSubsample:true}).toBuffer();
+  return {image,box};
 }
 
 // Each source polygon, shared edge, symbol and label is stored once.
@@ -310,23 +337,65 @@ function politics(svg,{symbols,groups,defs,defPool,pathPool}){
   }
   return groups.add(parts);
 }
+function referencedDefs(parts,defs){
+  const used=new Set();
+  function collect(fragment){
+    for(const [,id] of fragment.matchAll(/(?:href="#|url\(#)([^")]+)/g)){
+      if(used.has(id))continue;
+      assert(defs.has(id),'Missing atlas symbol '+id);
+      used.add(id);
+      collect(defs.get(id));
+    }
+  }
+  parts.forEach(collect);
+  return [...used].map(id=>defs.get(id)).join('');
+}
+
+// Render only static Gaussian washes. Their parent coast clips, group opacity
+// and all paths that take part in a change of territory stay in the SVG.
+async function bakeWashes({symbols,defs}){
+  const dom=new JSDOM('<svg></svg>');
+  const svg=dom.window.document.querySelector('svg'),baked=new Map();
+  for(const [i,part] of symbols.data.entries()){
+    if(!part.includes(' filter='))continue;
+    svg.innerHTML=part;
+    for(const node of all(svg,'[filter]')){
+      const filter=defs.get(node.getAttribute('filter').slice(5,-1));
+      const sigma=Number(filter?.match(/<feGaussianBlur stdDeviation="([\d.]+)"/)?.[1]);
+      if(!sigma)continue;
+      // Images cannot inherit fill-opacity. Capture it before replacing the
+      // filtered node, without multiplying the enclosing group's opacity.
+      const opacity=node.parentElement.closest('[fill-opacity]')?.getAttribute('fill-opacity')??1;
+      const layer='<g fill-opacity="'+opacity+'">'+node.outerHTML+'</g>';
+      if(!baked.has(layer)){
+        const id='blur-'+baked.size;
+        const art=wrap('<defs>'+referencedDefs([layer],defs)+'</defs>'+layer,1);
+        const {data,info}=await sharp(Buffer.from(art)).trim({background:'#00000000',threshold:1})
+          .raw().toBuffer({resolveWithObject:true});
+        const {width,height,trimOffsetLeft,trimOffsetTop}=info;
+        assert(width>1&&height>1&&info.channels===4,'Empty or opaque atlas wash');
+        // Sample the smooth wash at least three times across two standard
+        // deviations. The sharp coastline is still clipped at display scale.
+        const step=Math.max(1,Math.min(8,Math.floor(sigma/1.5)));
+        const webp=await sharp(data,{raw:info}).resize(Math.ceil(width/step),Math.ceil(height/step),{fit:'fill'})
+          .webp({quality:85,alphaQuality:95,effort:5}).toBuffer();
+        defs.set(id,'<image id="'+id+'" x="'+(-trimOffsetLeft)+'" y="'+(-trimOffsetTop)+'" width="'+width+'" height="'+height+
+          '" preserveAspectRatio="none" href="data:image/webp;base64,'+webp.toString('base64')+'"/>');
+        baked.set(layer,id);
+      }
+      node.outerHTML='<use xlink:href="#'+baked.get(layer)+'"></use>';
+    }
+    symbols.data[i]=svg.innerHTML;
+  }
+  dom.window.close();
+}
 function sprite(terrain,{symbols,groups,defs},edition,kind='towns'){
   const block=(id,body)=>'<g id="'+id+'">'+body+'</g>';
   const use=id=>'<use xlink:href="#'+id+'"/>';
   // Each epoch loads only the symbols it actually references.
   for(const el of all(terrain,'[id]'))if(!defs.has(el.id))defs.set(el.id,el.outerHTML);
-  const used=new Set();
-  function collect(fragment){
-    for(const [,id] of fragment.matchAll(/(?:href="#|url\(#)([^")]+)/g)){
-      if(used.has(id))continue;
-      assert(defs.has(id),'Missing '+kind+' symbol '+id+' in edition '+edition);
-      used.add(id);
-      collect(defs.get(id));
-    }
-  }
-  symbols.data.forEach(collect);
   const prefix='atlas-'+edition+(kind==='towns'?'-':'-'+kind+'-');
-  const art=wrap('<defs>'+[...used].map(id=>defs.get(id)).join('')+
+  const art=wrap('<defs>'+referencedDefs(symbols.data,defs)+
     symbols.data.map((s,i)=>block('piece-'+i,s)).join('')+'</defs>'+
     groups.data.map((group,i)=>block(kind+'-'+i,group.map(n=>use('piece-'+n)).join(''))).join(''))
     .replace(/ data-[\w-]+="[^"]*"/g,'')
@@ -368,6 +437,7 @@ async function main(){
     {id:'0',stem:'prehistory',items:[{era:0,key:'史前'}]}
   ];
   const terrainByEdition=new Map();
+  let thirdBase;
   for(const {id,stem,items} of batches){
     const townSprites={symbols:pool(),groups:pool(),defs:new Map()};
     const polSprites={symbols:pool(),groups:pool(),defs:new Map(),defPool:pool(),pathPool:pool()};
@@ -397,18 +467,28 @@ async function main(){
     terrainByEdition.set(id,terrain);
     const file='images/maps/'+stem;
     const revision='?v='+createHash('sha256').update(terrain.outerHTML).digest('hex').slice(0,12);
-    const surface=file+'-overview.webp',detail=file+'.webp';
-    const edition=editions[id]={surface:surface+revision,detail:detail+revision};
     const base=await sharp(Buffer.from(relief(terrain)),{limitInputPixels:35000000}).png().toBuffer();
-    art.set(surface,await sharp(base).resize(Math.round(viewBox[2]*1.5)).webp({quality:85,effort:5,smartSubsample:true}).toBuffer());
-    art.set(detail,await sharp(base).webp({quality:91,effort:5,smartSubsample:true}).toBuffer());
-    if(townSprites.groups.data.length){
-      edition.towns=file+'-towns.svg';
-      art.set(edition.towns,sprite(terrain,townSprites,id,'towns'));
+    const edition=editions[id]={};
+    if(id==='2'){
+      const {surface,detail}=editions[3];
+      const {image,box}=await islandPatch(base,thirdBase);
+      const patch=file+'-island.webp';
+      art.set(patch,image);
+      Object.assign(edition,{surface,detail,patch:patch+revision,patchBox:box});
+      thirdBase=null;
+    }else{
+      if(id==='3')thirdBase=base;
+      const surface=file+'-overview.webp',detail=file+'.webp';
+      art.set(surface,await sharp(base).resize(Math.round(viewBox[2]*1.5)).webp({quality:85,effort:5,smartSubsample:true}).toBuffer());
+      art.set(detail,await sharp(base).webp({quality:91,effort:5,smartSubsample:true}).toBuffer());
+      Object.assign(edition,{surface:surface+revision,detail:detail+revision});
     }
-    if(polSprites.groups.data.length){
-      edition.politics=file+'-politics.svg';
-      art.set(edition.politics,sprite(terrain,polSprites,id,'politics'));
+    for(const [kind,sprites] of [['towns',townSprites],['politics',polSprites]]){
+      if(!sprites.groups.data.length)continue;
+      if(id==='2'&&kind==='politics')await bakeWashes(sprites);
+      const filename=file+'-'+kind+'.svg',svg=sprite(terrain,sprites,id,kind);
+      art.set(filename,svg);
+      edition[kind]=filename+'?v='+createHash('sha256').update(svg).digest('hex').slice(0,12);
     }
     console.log(stem,items.map(i=>i.era+':'+i.key),townSprites.groups.data.length+' towns,',polSprites.groups.data.length+' politics');
   }
@@ -427,8 +507,7 @@ async function main(){
     ].map((id,i)=>[id,i])
   ]);
   periods.sort((a,b)=>(periodOrder.get(a.era+':'+a.key)??999)-(periodOrder.get(b.era+':'+b.key)??999));
-  const sites=config.settlementHistory;
-  const atlas={ruins:sites['夜之国'].point,viewBox,sea,editions,periods,scenes:scenes.data,lines:lines.data,labels:labels.data};
+  const atlas={viewBox,sea,editions,periods,scenes:scenes.data,lines:lines.data,labels:labels.data};
   fs.mkdirSync(folder,{recursive:true});
   for(const [file,data] of art)fs.writeFileSync(path.join(folder,path.basename(file)),data);
   fs.writeFileSync(output,JSON.stringify(atlas,null,2)+'\n');

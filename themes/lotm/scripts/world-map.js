@@ -49,8 +49,7 @@ function archiveFiles(archive){
   });
 }
 hexo.extend.generator.register('world-map-archive',function(){
-  const model=hexo.extend.helper.get('wiki_model')().worldMap;
-  const {archive}=splitArchive(encode({...model,atlas,checkpoints:[]}));
+  const {archive}=splitArchive({atlas});
   return archiveFiles(archive).map(({path,data})=>({path,data}));
 });
 hexo.extend.helper.register('world_map_payload',function(data){

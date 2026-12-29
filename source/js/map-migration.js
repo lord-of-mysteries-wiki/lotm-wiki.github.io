@@ -5,7 +5,32 @@
   const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
   function phases(time,reverse){
     const p=reverse?1-time:time;
-    return {shape:smooth(p/.64),shift:smooth((p-.64)/.36),labels:smooth((p-.93)/.07)};
+    return {shape:smooth(p/.5),shift:smooth((p-.5)/.31),labels:smooth((p-.81)/.19)};
+  }
+  // Limit motion in screen pixels, including the last step onto a tick.
+  // Barycentric interpolation never moves faster than the fastest vertex.
+  function migrationLimiter(mesh,scale,reverse){
+    let stretch=0,drift=0;
+    for(const [x,y,u,v,dx,dy] of mesh.vertices){
+      stretch=Math.max(stretch,Math.hypot(u-dx-x,v-dy-y)*scale);
+      drift=Math.max(drift,Math.hypot(dx,dy)*scale);
+    }
+    return (from,to)=>{
+      const a=phases(from,reverse);
+      const fits=t=>{
+        const b=phases(t,reverse);
+        return Math.abs(b.labels-a.labels)<=.14 &&
+          stretch*Math.abs(b.shape-a.shape)+drift*Math.abs(b.shift-a.shift)<=12;
+      };
+      if(fits(to))return to;
+      let low=from,high=to;
+      for(let i=0;i<8;i++){
+        const mid=(low+high)/2;
+        if(fits(mid))low=mid;
+        else high=mid;
+      }
+      return low;
+    };
   }
 
   const vertexShader=`
@@ -58,7 +83,7 @@
       gl_FragColor=vec4(color,1.);
     }`;
 
-  function hardware(gl,textures,mesh,width,height){
+  function hardware(gl,surfaces,mesh,width,height,upload){
     const program=gl.createProgram();
     for(const [type,text] of [[gl.VERTEX_SHADER,vertexShader],[gl.FRAGMENT_SHADER,fragmentShader]]){
       const shader=gl.createShader(type);
@@ -78,6 +103,10 @@
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(mesh.indices),gl.STATIC_DRAW);
     const target=gl.TEXTURE_2D;
+    const ratio=Math.min(matchMedia('(pointer: coarse)').matches?1:1.5,gl.getParameter(gl.MAX_TEXTURE_SIZE)/width);
+    upload.width=Math.round(width*ratio);
+    upload.height=Math.round(height*ratio);
+    const ctx=upload.getContext('2d');
     for(const [i,name] of ['startPoint','endPoint','drift'].entries()){
       const id=gl.getAttribLocation(program,name);
       gl.enableVertexAttribArray(id);
@@ -88,7 +117,9 @@
       gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-      gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,textures[i]);
+      // Reuse one staging buffer for both opaque SVG images.
+      if(i<2)ctx.drawImage(surfaces[i],0,0,upload.width,upload.height);
+      gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i<2?upload:coastImage);
       gl.uniform1i(uniform(['startArt','endArt','distances'][i]),i);
     }
     return ([x,y,w,h],deformation,translation)=>{
@@ -103,20 +134,21 @@
   }
 
   // The same moving triangles and coastline on devices without WebGL.
-  function software(canvas,textures,mesh,width,height){
+  function software(canvas,surfaces,mesh,width,height){
     const scratch=document.createElement('canvas');
     scratch.width=width;scratch.height=height;
     const read=scratch.getContext('2d',{willReadFrequently:true});
-    const [past,future]=textures.slice(0,2).map(texture=>{
+    const [past,future]=surfaces.map(texture=>{
       read.drawImage(texture,0,0,width,height);
       return new Uint32Array(read.getImageData(0,0,width,height).data.buffer);
     });
     const src=new Uint8Array(past.buffer),dst=new Uint8Array(future.buffer);
     const n=width*height,dist=new Int8Array(2*n);
     scratch.height=2*height;
-    read.drawImage(textures[2],0,0);
+    read.drawImage(coastImage,0,0);
     const raw=read.getImageData(0,0,width,2*height).data;
     for(let i=0;i<dist.length;i++)dist[i]=raw[4*i]-128;
+    scratch.width=scratch.height=0;
     const ctx=canvas.getContext('2d');
     let image,pixels;
     const rgba=(r,g,b)=>new Uint32Array(Uint8Array.of(r,g,b,255).buffer)[0];
@@ -185,68 +217,101 @@
     }
     return loading;
   }
-  function create(surfaces,mesh,width,height){
-    const canvas=document.createElement('canvas');
-    const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
-    const ratio=gl?Math.min(1.5,gl.getParameter(gl.MAX_TEXTURE_SIZE)/width):1;
-    // SVG image elements already contain the decoded, same-origin WebPs.
-    const textures=surfaces.map(image=>{
-      const source=document.createElement('canvas');
-      source.width=Math.round(width*ratio);
-      source.height=Math.round(height*ratio);
-      source.getContext('2d').drawImage(image,0,0,source.width,source.height);
-      return source;
-    });
-    textures.push(coastImage);
+  function create(surfaces,mesh,width,height,cpu=false){
+    let canvas=document.createElement('canvas');
+    const gl=!cpu&&canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
     if(gl){
+      const upload=document.createElement('canvas');
       try{
-        return {canvas,gl,draw:hardware(gl,textures,mesh,width,height)};
+        const draw=hardware(gl,surfaces,mesh,width,height,upload);
+        if(gl.getError()!==gl.NO_ERROR)throw Error('Migration texture upload failed');
+        return {canvas,gl,draw};
       }catch(error){
         console.warn('Atlas WebGL',error);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        canvas=document.createElement('canvas');
+      }finally{
+        upload.width=upload.height=0;
       }
     }
-    const cpu=gl?document.createElement('canvas'):canvas;
-    return {canvas:cpu,draw:software(cpu,textures,mesh,width,height)};
+    return {canvas,draw:software(canvas,surfaces,mesh,width,height)};
   }
-  function scene({viewport,previous,geometry,transition,reverse,surfaces},nodes){
+  function dispose(){
+    if(!renderer)return;
+    const {canvas,gl}=renderer;
+    renderer=null;
+    canvas.remove();
+    canvas.width=canvas.height=0;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  function scene({viewport,backdrop,previous,geometry,transition,reverse,surfaces},nodes){
     clearTimeout(expire);
     const svg=viewport.ownerSVGElement;
     const [,,width,height]=geometry.viewBox;
     if(reverse)surfaces.reverse();
-    if(!renderer||renderer.gl?.isContextLost())renderer=create(surfaces,transition.mesh,width,height);
-    const {canvas,draw,gl}=renderer;
+    if(renderer?.gl?.isContextLost())dispose();
+    if(!renderer)renderer=create(surfaces,transition.mesh,width,height);
     const bounds=svg.getBoundingClientRect(),matrix=viewport.getScreenCTM();
     const frame=[(bounds.left-matrix.e)/matrix.a,(bounds.top-matrix.f)/matrix.d,
       bounds.width/matrix.a,bounds.height/matrix.d];
-    const scale=Math.min(devicePixelRatio||1,Math.sqrt((gl?2400000:490000)/(bounds.width*bounds.height)));
-    canvas.width=Math.max(1,Math.round(bounds.width*scale));
-    canvas.height=Math.max(1,Math.round(bounds.height*scale));
-    canvas.className='map-migration';
-    canvas.setAttribute('aria-hidden','true');
-    svg.before(canvas);
-    // Only the first epoch has captions. Keep these crisp above the canvas,
-    // and bring them back after the moving shore has nearly settled.
+    function mount({canvas,gl}){
+      const scale=Math.min(devicePixelRatio||1,Math.sqrt((gl?2400000:490000)/(bounds.width*bounds.height)));
+      const w=Math.max(1,Math.round(bounds.width*scale)),h=Math.max(1,Math.round(bounds.height*scale));
+      // Even assigning the same dimensions clears the drawing buffer.
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
+      if(!canvas.isConnected){
+        canvas.className='map-migration';
+        canvas.setAttribute('aria-hidden','true');
+        svg.after(canvas);
+      }
+      if(gl)canvas.addEventListener('webglcontextlost',recover,{once:true});
+    }
+    // Keep an opaque SVG underneath the moving coast, including when WebKit
+    // promotes the canvas to its own layer or discards the drawing buffer.
+    const oldSurface=backdrop.lastElementChild;
     const first=reverse?previous[0]:nodes[0];
-    const base=first.querySelectorAll(':scope > [data-surface],:scope > [data-sea]');
-    for(const item of base)item.style.display='none';
-    viewport.replaceChildren(first);
-    return {
-      paint(time){
-        const {shape,shift,labels}=phases(time,reverse);
+    if(viewport.firstElementChild!==first)viewport.replaceChildren(first);
+    let progress=0;
+    function recover(){
+      // Redraw the same frame even when the thumb is held still.
+      renderer.canvas.removeEventListener('webglcontextlost',recover);
+      dispose();
+      renderer=create(surfaces,transition.mesh,width,height,true);
+      mount(renderer);
+      paint(progress);
+    }
+    function paint(time){
+      progress=time;
+      const {canvas,gl,draw}=renderer;
+      if(gl?.isContextLost())return recover();
+      const {shape,shift,labels}=phases(time,reverse);
+      const p=reverse?1-time:time;
+      // Switch the underlying raster only while fully covered. At both
+      // endpoints match the still image before exposing the SVG captions.
+      oldSurface.style.opacity=time<.5?'1':'0';
+      const opacity=smooth(p/.04)*(1-smooth((p-.81)/.05));
+      if(!opacity)canvas.style.visibility='hidden';
+      else{
         draw(frame,shape,shift);
-        first.style.opacity=labels;
-      },
+        canvas.style.opacity=opacity;
+        canvas.style.visibility='visible';
+      }
+      first.style.opacity=labels;
+    }
+    mount(renderer);
+    return {
+      limit:migrationLimiter(transition.mesh,matrix.a,reverse),
+      paint,
       restore(){
-        canvas.remove();
+        renderer.canvas.removeEventListener('webglcontextlost',recover);
+        renderer.canvas.style.visibility='hidden';
+        oldSurface.style.removeProperty('opacity');
         first.style.removeProperty('opacity');
-        for(const item of base)item.style.removeProperty('display');
-        expire=setTimeout(()=>{
-          renderer.gl?.getExtension('WEBGL_lose_context')?.loseContext();
-          renderer=null;
-        },12000);
+        expire=setTimeout(dispose,12000);
       }
     };
   }
-  if(typeof module==='object'&&module.exports)module.exports={phases};
+  if(typeof module==='object'&&module.exports)module.exports={phases,migrationLimiter};
   else window.LotmMigration={load,scene};
 })();

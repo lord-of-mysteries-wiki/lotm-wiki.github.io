@@ -93,79 +93,6 @@
       leaving:previous.regions.filter(r=>!unchanged(r,next.regions,oldGeometry,newGeometry)).map(r=>r.shape)
     };
   }
-  function migrationScene({viewport,previous,previousViewBox,previousGeometry,geometry,transition,reverse},nodes){
-    const svg=viewport.ownerSVGElement,finalView=svg.getAttribute('viewBox');
-    const earth=reverse?geometry:previousGeometry,history=reverse?previousGeometry:geometry;
-    const land=el('g',{'class':'map-migration-land','aria-hidden':'true','pointer-events':'none'});
-    const destinationHeight=geometry.viewBox[3];
-    const earthWidth=earth.viewBox[2]*destinationHeight/earth.viewBox[3],historyWidth=history.viewBox[2]*destinationHeight/history.viewBox[3];
-    const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
-    const sample=(path,count)=>{
-      const points=(path.match(/[MC][^MCZ]*/g)||[]).map(command=>{const values=command.slice(1).trim().split(/[ ,]+/).map(Number);return values.slice(-2);});
-      return resample(points,count);
-    };
-    const area=p=>p.reduce((sum,a,i)=>{const b=p[(i+1)%p.length];return sum+a[0]*b[1]-b[0]*a[1];},0)/2;
-    const center=p=>p.reduce((c,a)=>[c[0]+a[0]/p.length,c[1]+a[1]/p.length],[0,0]);
-    const resample=(points,count)=>{
-      const lengths=[0];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];lengths.push(lengths[i]+Math.hypot(b[0]-a[0],b[1]-a[1]));}
-      let edge=0;return Array.from({length:count},(_,i)=>{const distance=lengths.at(-1)*i/count;while(edge<points.length-1&&lengths[edge+1]<distance)edge++;const a=points[edge],b=points[(edge+1)%points.length],t=(distance-lengths[edge])/(lengths[edge+1]-lengths[edge]||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];});
-    };
-    const rings=g=>g.coasts.flatMap(id=>g.shapes[id].path.split(/(?=M)/).filter(Boolean).map((d,index)=>{
-      const points=sample(d,Math.max(32,Math.min(1536,(d.match(/C/g)||[]).length))).map(p=>[(p[0]-g.viewBox[0])/g.viewBox[2],(p[1]-g.viewBox[1])/g.viewBox[3]]);
-      return {id,index,points,area:Math.abs(area(points)),center:center(points)};
-    }));
-    let from=rings(earth),to=rings(history);
-    // The modern Americas share one coastline. Split at the data-defined isthmus
-    // so their two destination continents can separate without a crossfade.
-    for(const split of transition.splits||[]){
-      const original=from.find(r=>r.id===split.shape&&r.index===split.ring);
-      if(!original)continue;
-      from=from.filter(r=>r!==original);
-      const p=original.points,n=p.length,distance=q=>Math.hypot(q[0]-split.at[0],q[1]-split.at[1]);
-      const indices=p.map((_,i)=>i).sort((a,b)=>distance(p[a])-distance(p[b]));
-      const first=indices[0],second=indices.find(i=>Math.min(Math.abs(i-first),n-Math.abs(i-first))>n*.06);
-      const lo=Math.min(first,second),hi=Math.max(first,second);
-      for(const points of [p.slice(lo,hi+1),p.slice(hi).concat(p.slice(0,lo+1))])from.push({...original,points,area:Math.abs(area(points)),center:center(points)});
-    }
-    const pairs=[],unused=new Set(to);
-    // Largest landmasses claim their nearest comparable destination first.
-    for(const a of from.slice().sort((a,b)=>b.area-a.area)){
-      let best=null,cost=Infinity;
-      for(const b of unused){const distance=Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1]);const score=distance+.06*Math.abs(Math.log((a.area+1e-7)/(b.area+1e-7)));if(score<cost){best=b;cost=score;}}
-      if(best&&cost<.42){unused.delete(best);pairs.push([a,best]);}else pairs.push([a,null]);
-    }
-    for(const b of unused)pairs.push([null,b]);
-    const morphs=pairs.map(([a,b])=>{
-      const count=Math.max(a?.points.length||0,b?.points.length||0,32);
-      const nearest=(p,collection)=>collection.flatMap(r=>r.points).reduce((best,q)=>Math.hypot(q[0]-p[0],q[1]-p[1])<Math.hypot(best[0]-p[0],best[1]-p[1])?q:best,collection[0].points[0]);
-      let ap=a?resample(a.points,count):Array(count).fill(nearest(b.center,from));
-      let bp=b?resample(b.points,count):Array(count).fill(nearest(a.center,to));
-      if(area(ap)*area(bp)<0)bp.reverse();
-      // Align the closed rings' starting vertex to prevent twisting coastlines.
-      if(a&&b){let offset=0,best=Infinity;for(let j=0;j<count;j++){let cost=0;for(let i=0;i<count;i+=Math.max(1,Math.floor(count/64))){const q=bp[(i+j)%count];cost+=(ap[i][0]-q[0])**2+(ap[i][1]-q[1])**2;}if(cost<best){best=cost;offset=j;}}bp=bp.map((_,i)=>bp[(i+offset)%count]);}
-      const path=el('path');land.append(path);return {path,ap,bp};
-    });
-    // Labels and relief arrive after the coasts have nearly reached their destination.
-    const details=el('g',{'pointer-events':'none'});
-    details.append(...(reverse?previous:nodes).filter(n=>!n.matches('.map-coasts,.map-boundaries')));
-    const ratio=destinationHeight/previousGeometry.viewBox[3];
-    if(reverse)details.setAttribute('transform',`scale(${ratio})`);
-    viewport.replaceChildren(land,details);
-    const startView=previousViewBox.map(v=>v*ratio),endView=finalView.split(/\s+/).map(Number);
-    const copies=Array.from(svg.querySelectorAll('[data-world-copy]'));
-    const zoom=viewport.getCTM().a/svg.getCTM().a;
-    const paint=p=>{
-      const deformation=smooth(p/.7),camera=smooth((p-.7)/.3);
-      const t=reverse?1-deformation:deformation;
-      for(const {path,ap,bp} of morphs)path.setAttribute('d',ap.map((a,i)=>{const b=bp[i];return (i?'L':'M')+(a[0]*earthWidth*(1-t)+b[0]*historyWidth*t).toFixed(2)+' '+((a[1]*(1-t)+b[1]*t)*destinationHeight).toFixed(2);}).join('')+'Z');
-      const period=(earthWidth*(1-t)+historyWidth*t)*zoom;
-      copies.forEach(n=>n.setAttribute('transform',`translate(${Number(n.dataset.worldCopy)*period} 0)`));
-      details.setAttribute('opacity',reverse?1-smooth(deformation/.2):smooth((deformation-.8)/.2));
-      svg.setAttribute('viewBox',startView.map((v,i)=>v+(endView[i]-v)*camera).join(' '));
-    };
-    return {paint,restore:()=>svg.setAttribute('viewBox',finalView)};
-  }
-
   function between(previous,next,migration){
     if(!previous||!next)return null;
     if(previous.atlas&&previous.atlas===next.atlas)return null;
@@ -186,111 +113,6 @@
     return null;
   }
 
-  function politicalScene({viewport,previous,previousGeometry,geometry,previousCheckpoint,checkpoint,transition,reverse},nodes){
-    // Stable coasts remain separate from territory fills and changing borders.
-    const target=el('g'),old=el('g',{'aria-hidden':'true','pointer-events':'none'});
-    // Moving shared nodes between layers must not permanently change the
-    // drawing order or detach markers from their original interactive group.
-    const groups=nodes.filter(n=>n.matches('.map-cities,.map-geographic-labels,.map-boundaries'))
-      .map(group=>[group,Array.from(group.children)]);
-    target.append(...nodes);old.append(...previous);
-    old.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));
-    old.querySelectorAll('.is-selected').forEach(n=>n.classList.remove('is-selected'));
-    // Coast, relief and geographic labels stay fixed across political scenes.
-    const stable=el('g',{'aria-hidden':'true','pointer-events':'none'});
-    for(const selector of ['.map-coasts','.map-terrain']){
-      const node=target.querySelector(selector);if(node)stable.append(node);
-      old.querySelectorAll(selector).forEach(n=>n.remove());
-    }
-    // Identical territories and the persistent seal do not blink at every date.
-    for(const selector of ['[data-country]','[data-barrier]','[data-city]','[data-annotation]','[data-geography]']){
-      for(const node of Array.from(target.querySelectorAll(selector))){
-        const attr=selector.slice(1,-1),key=node.getAttribute(attr);
-        const prior=Array.from(old.querySelectorAll(selector)).find(n=>n.getAttribute(attr)===key&&(attr!=='data-country'||n.dataset.region===node.dataset.region));
-        if(prior&&prior.innerHTML===node.innerHTML&&prior.getAttribute('style')===node.getAttribute('style')){prior.remove();stable.append(node);}
-      }
-    }
-    // Text survives a boundary change independently of its country's fill.
-    // Keep its original parent for the final interactive scene.
-    const textMoves=[];
-    const numbers=value=>(value||'').match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi)?.map(Number)||[];
-    for(const node of Array.from(target.querySelectorAll('[data-country] > text'))){
-      const parent=node.parentNode;
-      const prior=Array.from(old.querySelectorAll('[data-country] > text')).find(n=>n.textContent===node.textContent&&n.parentNode.dataset.region===parent.dataset.region)
-        ||Array.from(old.querySelectorAll('[data-country] > text')).find(n=>n.textContent===node.textContent);
-      if(!prior)continue;
-      const holder=el('g',{'class':parent.getAttribute('class'),style:parent.getAttribute('style')||''});
-      const attributes=['x','y','transform'].map(name=>({name,from:prior.getAttribute(name),to:node.getAttribute(name)}));
-      prior.remove();holder.append(node);stable.append(holder);textMoves.push({node,parent,holder,attributes});
-    }
-    const changingOldText=Array.from(old.querySelectorAll('text'));
-    const changingNewText=Array.from(target.querySelectorAll('text'));
-    const shore=el('g',{'class':'map-boundaries'});
-    target.querySelectorAll('[data-coast-border]').forEach(n=>shore.append(n));
-    old.querySelectorAll('[data-coast-border]').forEach(n=>n.remove());
-    // Reuse unchanged shared borders as well as unchanged country fills.
-    for(const path of Array.from(target.querySelectorAll('[data-boundary]'))){
-      const prior=Array.from(old.querySelectorAll('[data-boundary]')).find(n=>n.getAttribute('d')===path.getAttribute('d')&&n.dataset.owners===path.dataset.owners);
-      if(prior){prior.remove();shore.append(path);}
-    }
-    stable.append(shore);
-    target.style.pointerEvents='none';viewport.replaceChildren(stable,old,target);
-    const changes=territorialChanges(previousCheckpoint,checkpoint,previousGeometry,geometry);
-    const revealLayer=reverse?old:target;
-    // Transfers blend ownership without inventing a direction of conquest.
-    const allowed=new Set(transition.kind==='split' ? transition.after||[] : []);
-    const changed=new Set((reverse?changes.leaving:changes.entering).filter(id=>allowed.has(id)));
-    const revealDefs=el('defs'),reveals=[];
-    viewport.prepend(revealDefs);
-    for(const region of revealLayer.querySelectorAll('[data-region]')){
-      if(!changed.has(region.dataset.region))continue;
-      const path=region.querySelector('path');if(!path)continue;
-      // Clip an existing fill, including the land clip; never scale the
-      // coastline itself or store a second set of intermediate polygons.
-      const fill=path.parentNode===region?path:path.parentNode;
-      const box=path.getBBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
-      const radius=Math.hypot(box.width,box.height)/2+16;
-      const id='map-territory-reveal-'+reveals.length;
-      const clip=el('clipPath',{id,clipPathUnits:'userSpaceOnUse'}),circle=el('circle',{cx,cy,r:0});
-      clip.append(circle);revealDefs.append(clip);
-      const wrapper=el('g',{'clip-path':`url(#${id})`,'data-territory-reveal':region.dataset.region});
-      fill.replaceWith(wrapper);wrapper.append(fill);reveals.push({wrapper,fill,circle,radius});
-    }
-    const details=Array.from(target.children).filter(n=>!n.hasAttribute('data-country'));
-    const drawingLayer=reverse?old:target;
-    const affected=new Set([...(transition.before||[]),...(transition.after||[])]);
-    const affectedNames=new Set([...(previousCheckpoint?.regions||[]),...(checkpoint?.regions||[])].filter(r=>affected.has(r.shape)).map(r=>r.title));
-    const strokes=Array.from(drawingLayer.querySelectorAll('[data-boundary]')).filter(path=>JSON.parse(path.dataset.owners||'[]').some(name=>affectedNames.has(name))).map(path=>({path,length:path.getTotalLength()}));
-    viewport.dataset.territoryChanges=String(reveals.length);
-    const restore=()=>{
-      for(const {wrapper,fill} of reveals)wrapper.replaceWith(fill);
-      revealDefs.remove();
-      for(const {path} of strokes){path.removeAttribute('stroke-dasharray');path.removeAttribute('stroke-dashoffset');}
-      delete viewport.dataset.territoryChanges;
-      for(const {node,parent,holder,attributes} of textMoves){
-        for(const {name,to} of attributes)if(to===null)node.removeAttribute(name);else node.setAttribute(name,to);
-        parent.append(node);holder.remove();
-      }
-      changingNewText.forEach(n=>n.removeAttribute('opacity'));
-      details.forEach(n=>n.removeAttribute('opacity'));
-      for(const [group,children] of groups)group.replaceChildren(...children);
-    };
-    const paint=p=>{
-      old.setAttribute('opacity',reverse&&reveals.length?1:1-p);target.setAttribute('opacity',reverse||!reveals.length?p:1);
-      for(const {circle,radius} of reveals)circle.setAttribute('r',radius*(reverse?1-p:p));
-      details.forEach(n=>n.setAttribute('opacity',p));
-      const ink=Math.max(0,Math.min(1,(p-.15)/.75));
-      for(const {path,length} of strokes){path.setAttribute('stroke-dasharray',String(length));path.setAttribute('stroke-dashoffset',String(length*(reverse?ink:1-ink)));}
-      for(const {node,attributes} of textMoves)for(const {name,from,to} of attributes){
-        const a=numbers(from),b=numbers(to);
-        if(from!==null&&to!==null&&a.length===b.length){let i=0;node.setAttribute(name,to.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi,()=>String(a[i]+(b[i]-a[i++])*p)));}
-      }
-      changingOldText.forEach(n=>n.setAttribute('opacity',Math.max(0,1-p*2)));
-      changingNewText.forEach(n=>n.setAttribute('opacity',Math.max(0,p*2-1)));
-    };
-    return {paint,restore};
-  }
-
   const clamp01=x=>Math.max(0,Math.min(1,x));
   const smoothStep=x=>{x=clamp01(x);return x*x*(3-2*x);};
 
@@ -304,6 +126,59 @@
   }
   function labelText(node){
     return (node.dataset.city?node.querySelector('text')?.textContent:node.textContent)||'';
+  }
+  // Only competing names need to take turns. Dimming every old caption
+  // before showing any new ones makes a whole continent blink at mid-drag.
+  const intersects=(a,b)=>a.left<b.right+1&&b.left<a.right+1&&a.top<b.bottom+1&&b.top<a.bottom+1;
+  function along(p,bend){
+    if(!bend)return p;
+    // A tighter passage may only fit the shallower, quadratic path.
+    const power=Math.abs(bend)===1?3:2;
+    if(power===2)p=smoothStep(p);
+    return bend>0?1-(1-p)**power:p**power;
+  }
+  function planCaptions(before,after,pairs){
+    const span=new Map();
+    for(const a of before)for(const b of after)if(intersects(a,b)){
+      span.set(a,.5);span.set(b,.5);
+    }
+    const fixed=[],moving=[];
+    for(const pair of pairs){
+      const {from,to}=pair;
+      const distance=Math.hypot(from.left-to.left,from.top-to.top);
+      if(distance<.5)fixed.push(to);
+      else moving.push({...pair,distance});
+    }
+    // Compute each path once, including the space it needs during the
+    // move. A diagonal can run through a stationary mountain name even
+    // when both endpoint layouts are clear.
+    const steps=20,bends=new Map(),paths=[];
+    // Let small displacements keep their path. A travelling title can go
+    // around them, just as it would around a stationary label.
+    moving.sort((a,b)=>Number(a.canBend)-Number(b.canBend)||a.distance-b.distance);
+    for(const {from,to,canBend} of moving){
+      let best=Infinity,chosen;
+      for(const bend of canBend?[0,1,-1,.5,-.5]:[0]){
+        const path=[];
+        for(let i=1;i<steps;i++){
+          const x=along(i/steps,bend),y=along(i/steps,-bend);
+          path.push({
+            left:from.left+(to.left-from.left)*x,right:from.right+(to.right-from.right)*x,
+            top:from.top+(to.top-from.top)*y,bottom:from.bottom+(to.bottom-from.bottom)*y
+          });
+        }
+        const hits=path.filter((a,i)=>fixed.some(b=>intersects(a,b))||paths.some(other=>intersects(a,other[i]))).length;
+        if(hits<best){best=hits;chosen=path;bends.set(to,bend);}
+        if(!hits)break;
+      }
+      paths.push(chosen);
+      chosen.forEach((box,i)=>{
+        // End the fade on the last clear sample, before the first overlap.
+        for(const a of before)if(intersects(a,box))span.set(a,Math.min(span.get(a)??1,Math.max(1,i)/steps));
+        for(const b of after)if(intersects(b,box))span.set(b,Math.min(span.get(b)??1,Math.max(1,steps-i-2)/steps));
+      });
+    }
+    return {span,bends};
   }
 
   // Solve once per adjacent pair, in chronological order. Each connected
@@ -367,11 +242,81 @@
     return time;
   }
 
-  const fields=new Map(),encodedFields=new Map();
+  const ref=value=>value?.startsWith('url(#')?document.getElementById(value.slice(5,-1)):null;
+  function ellipse(node){
+    const gradient=ref(node.getAttribute('fill'));
+    const transform=(gradient||node).getAttribute(gradient?'gradientTransform':'transform');
+    const v=transform.match(/-?[\d.]+/g).map(Number);
+    if(v.length===4)v.splice(2,0,0);
+    const r=Number((gradient||node).getAttribute('r')||1);
+    return [v[0],v[1],r*v[3],r*v[4],v[2]*Math.PI/180];
+  }
+  function ellipseBounds([cx,cy,rx,ry,a]){
+    const c=Math.cos(a),s=Math.sin(a);
+    const w=Math.hypot(rx*c,ry*s),h=Math.hypot(rx*s,ry*c);
+    return {x:cx-w,y:cy-h,width:2*w,height:2*h};
+  }
+  // A faith may have several small centres on different continents. The
+  // offline SVG paints each gradient on a world-sized rectangle. Restrict
+  // the live copy to its actual footprint, keeping the original coast clip.
+  const influences=new WeakMap();
+  function prepareInfluences(piece){
+    for(const rect of piece.matches('rect')?[piece]:piece.querySelectorAll('rect')){
+      const gradient=ref(rect.getAttribute('fill'));
+      if(gradient?.localName!=='radialGradient'||gradient.getAttribute('gradientUnits')!=='userSpaceOnUse'||
+          gradient.lastElementChild.getAttribute('stop-opacity')!=='0')continue;
+      const shape=ellipse(rect),[x,y]=shape,stop=gradient.firstElementChild;
+      const key=[rect.getAttribute('clip-path'),x,y,stop.getAttribute('stop-color'),stop.getAttribute('offset')].join('|');
+      const bounds=ellipseBounds(shape);
+      for(const [attr,value] of Object.entries(bounds))rect.setAttribute(attr,value);
+      influences.set(rect,{key,shape,gradient,opacity:Number(stop.getAttribute('stop-opacity')??1)});
+    }
+  }
+  // Keep a common centre present throughout expansion or contraction. The
+  // shared definitions are immutable, even when dragging backwards.
+  function morphInfluence(node,from,to,cleanups){
+    const [x,y,rx,ry,a]=from.shape,[,,sx,sy,b]=to.shape;
+    const gradient=to.gradient.cloneNode(true),fill=node.getAttribute('fill');
+    gradient.id='map-influence-'+cleanups.length;
+    node.before(gradient);
+    node.setAttribute('fill','url(#'+gradient.id+')');
+    const radius=Math.max(rx,ry,sx,sy);
+    const bounds=ellipseBounds(to.shape);
+    for(const [attr,value] of Object.entries({x:x-radius,y:y-radius,width:2*radius,height:2*radius}))node.setAttribute(attr,value);
+    cleanups.push(()=>{
+      node.setAttribute('fill',fill);
+      gradient.remove();
+      for(const [attr,value] of Object.entries(bounds))node.setAttribute(attr,value);
+    });
+    return p=>{
+      const mix=(u,v)=>u+(v-u)*p;
+      gradient.setAttribute('gradientTransform',`translate(${x} ${y}) rotate(${mix(a,b)*180/Math.PI}) scale(${mix(rx,sx)} ${mix(ry,sy)})`);
+      if(from.opacity!==to.opacity)gradient.firstElementChild.setAttribute('stop-opacity',mix(from.opacity,to.opacity));
+    };
+  }
+
+  const fields=new Map(),encodedFields=new Map(),outlines=new WeakMap();
+  function outline(node){
+    const source=node.matches('use')?document.getElementById(node.href.baseVal.slice(1)):node;
+    if(!outlines.has(source)){
+      const path=new Path2D(source.getAttribute('d')||'');
+      if(source.localName==='clipPath')for(const child of source.children)path.addPath(outline(child));
+      outlines.set(source,path);
+    }
+    return outlines.get(source);
+  }
+  // An interval can have several disjoint fronts. Share the chronology but
+  // only paint each group's own intersection with the camera, including ink.
+  function maskBounds(boxes,view){
+    const x=Math.max(view.x,Math.floor(Math.min(...boxes.map(b=>b.x)))-5);
+    const y=Math.max(view.y,Math.floor(Math.min(...boxes.map(b=>b.y)))-5);
+    const right=Math.min(view.x+view.width,Math.ceil(Math.max(...boxes.map(b=>b.x+b.width)))+5);
+    const bottom=Math.min(view.y+view.height,Math.ceil(Math.max(...boxes.map(b=>b.y+b.height)))+5);
+    return right>x&&bottom>y?{x,y,width:right-x,height:bottom-y}:null;
+  }
   let nextField=0;
-  function arrivalTexture(before,after,pieces,atlas,terrain,origins){
+  function arrivalTexture(before,after,boxes,atlas,terrain,origins,retained){
     // Compute only the affected window. Extra margin includes old neighbours.
-    const boxes=pieces.map(n=>n.matches('circle')?n.parentNode.getBBox():n.getBBox());
     const x=Math.floor(Math.min(...boxes.map(b=>b.x)))-5;
     const y=Math.floor(Math.min(...boxes.map(b=>b.y)))-5;
     const width=Math.ceil(Math.max(...boxes.map(b=>b.x+b.width)))-x+5;
@@ -384,8 +329,9 @@
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.setTransform(scale,0,0,scale,1-x*scale,1-y*scale);
     const cost=new Uint8Array(w*h);
-    if(terrain){
-      ctx.drawImage(terrain,...atlas.viewBox);
+    if(terrain?.surface){
+      ctx.drawImage(terrain.surface,...atlas.viewBox);
+      if(terrain.patch)ctx.drawImage(terrain.patch,...atlas.patchBox);
       const data=ctx.getImageData(0,0,w,h).data;
       // Colour classes from the unlabelled relief, before political washes.
       for(let i=0;i<cost.length;i++){
@@ -399,29 +345,16 @@
       if(!colors.has(color))colors.set(color,colors.size+1);
       return colors.get(color);
     };
-    const ref=value=>value?.startsWith('url(#')?document.getElementById(value.slice(5,-1)):null;
-    const outline=n=>{
-      if(n.matches('use'))n=document.getElementById(n.href.baseVal.slice(1));
-      return new Path2D(n.getAttribute('d')||'');
-    };
     function draw(n){
       const fill=n.getAttribute('fill'),gradient=ref(fill);
       const value=id(gradient?.querySelector('stop')?.getAttribute('stop-color')||fill);
       ctx.save();
       ctx.fillStyle='rgb('+value+',0,0)';
       const clip=ref(n.closest('[clip-path]')?.getAttribute('clip-path'));
-      if(clip){
-        const land=new Path2D();
-        for(const part of clip.children)land.addPath(outline(part));
-        ctx.clip(land);
-      }
+      if(clip)ctx.clip(outline(clip));
       if(n.matches('path,use'))ctx.clip(outline(n));
       if(gradient||n.matches('circle')){
-        const transform=(gradient||n).getAttribute(gradient?'gradientTransform':'transform');
-        const v=transform.match(/-?[\d.]+/g).map(Number);
-        if(v.length===4)v.splice(2,0,0);
-        const radius=Number(n.getAttribute('r')||1);
-        ctx.beginPath();ctx.ellipse(v[0],v[1],radius*v[3],radius*v[4],v[2]*Math.PI/180,0,2*Math.PI);
+        ctx.beginPath();ctx.ellipse(...ellipse(n),0,2*Math.PI);
         ctx.fill();
       }else ctx.fillRect(x,y,width,height);
       ctx.restore();
@@ -438,7 +371,9 @@
       }
       return result;
     }
-    const a=raster(before),b=raster(after);
+    // Unchanged centres belong to both snapshots. They seed expansion
+    // from the old frontier but never participate in the moving mask.
+    const a=raster([...retained,...before]),b=raster([...retained,...after]);
     // Stationary neighbours supply the old border but never get animated.
     const neighbours=atlas.areas.filter(area=>area.fill&&!before.some(n=>n.getAttribute('d')===area.d));
     const sources=neighbours.filter(area=>origins.includes(area.shape)).map(area=>id(area.fill));
@@ -473,17 +408,18 @@
 
   // Reuse the map's land polygons, gradient footprints and coastal clips.
   // The grid controls timing only. The actual coloured SVGs stay full resolution.
-  function frontiers(earlier,later,target,atlas,terrain,origins,cleanups,nextIndex){
+  function frontiers(earlier,later,stationary,target,atlas,terrain,origins,cleanups,nextIndex){
     const isArea=n=>n.matches('.pol-area:is(use,rect),.pol-area > use,.atlas-area > path,path[data-layer="countries"]:not([transform]),.atlas-area > circle')?
       !/^(transparent|none)/.test(n.getAttribute('fill')||'none')&&n.getAttribute('fill-opacity')!=='0':
       n.matches('g[clip-path][data-layer="countries"]')&&n.querySelector('circle');
     const sameShape=(n,list)=>n.matches('path')&&list.some(m=>m.getAttribute('d')===n.getAttribute('d'));
-    const before=earlier.filter(n=>isArea(n)&&!sameShape(n,later));
-    const after=later.filter(n=>isArea(n)&&!sameShape(n,earlier));
+    const before=earlier.filter(n=>!influences.has(n)&&isArea(n)&&!sameShape(n,later));
+    const after=later.filter(n=>!influences.has(n)&&isArea(n)&&!sameShape(n,earlier));
     if(!before.length&&!after.length)return;
     const isBorder=n=>n.matches('.pol-border,.atlas-borders > path');
     const retiring=[...before,...earlier.filter(isBorder)],advancing=[...after,...later.filter(isBorder)];
     const pieces=[...retiring,...advancing];
+    const boxes=new Map(pieces.map(n=>[n,(n.matches('circle')?n.parentNode:n).getBBox()]));
     // Keep a small LRU of decoded images outside the repeated world group.
     // Never retain the animated scenes, their masks or the cost grids.
     const key=atlas.index+'|'+nextIndex+'|'+pieces.length;
@@ -491,7 +427,8 @@
     if(!field){
       // Reuse the compressed field on return trips without keeping every
       // decoded image or a reference to any previous scene.
-      const encoded=encodedFields.get(key)??arrivalTexture(before,after,pieces,atlas,terrain,origins);
+      const retained=stationary.filter(n=>!influences.has(n)&&isArea(n)&&!n.matches('.atlas-area > path'));
+      const encoded=encodedFields.get(key)??arrivalTexture(before,after,[...boxes.values()],atlas,terrain,origins,retained);
       if(!encoded)return;
       encodedFields.delete(key);
       if(encodedFields.size>=12)encodedFields.delete(encodedFields.keys().next().value);
@@ -504,7 +441,10 @@
       }
       const texture=el('image',{id:'map-field-'+nextField++,...field.bounds,preserveAspectRatio:'none'});
       field.texture=texture;
-      texture.onload=()=>{field.ready=true;texture.onload=null;};
+      texture.onload=texture.onerror=event=>{
+        field.ready=event.type==='load';
+        texture.onload=texture.onerror=null;
+      };
       target.ownerSVGElement.querySelector('[data-map-static]').append(texture);
       texture.setAttribute('href',field.href);
     }
@@ -525,44 +465,48 @@
     crop('y','height',(view.top-matrix.f)/matrix.d,(view.bottom-matrix.f)/matrix.d);
     if(bounds.width<=0||bounds.height<=0)return;
 
-    const paints=[],pendingMasks=[];
-    for(const [nodes,sign,name] of [[retiring,-1,'retreat'],[advancing,1,'advance']]){
-      if(!nodes.length)continue;
-      const key='atlas-'+name;
-      const filter=el('filter',{id:key+'-level',filterUnits:'userSpaceOnUse',...bounds,'color-interpolation-filters':'sRGB'});
+    const paints=[],pendingMasks=[],visible=[];
+    function addMask(sign,area){
+      const key='atlas-front-'+paints.length;
+      const filter=el('filter',{id:key+'-level',filterUnits:'userSpaceOnUse',...area,'color-interpolation-filters':'sRGB'});
       const matrix=el('feColorMatrix',{type:'matrix'});
       filter.append(matrix);
-      const mask=el('mask',{id:key,maskUnits:'userSpaceOnUse',...bounds});
+      const mask=el('mask',{id:key,maskUnits:'userSpaceOnUse',...area});
       mask.append(el('use',{href:'#'+texture.id,filter:'url(#'+key+'-level)'}));
       defs.append(filter,mask);
       paints.push(p=>{
         const base=sign>0?p:1-p;
         const row=[-sign*20,sign*(20*p+.5)-base+(sign<0?1:0),0,0,base].join(' ');
         matrix.setAttribute('values',row+' '+row+' '+row+' 0 0 0 1 0');
+        // WebKit caches the first mask frame when only the referenced
+        // filter changes. Invalidate the mask without shifting its bounds.
+        mask.setAttribute('width',area.width);
       });
+      return 'url(#'+key+')';
+    }
+    for(const [nodes,sign] of [[retiring,-1],[advancing,1]]){
       // One composite per consecutive run, retaining the original stacking order.
       const members=new Set(nodes);
       for(const n of nodes){
         if(members.has(n.previousElementSibling))continue;
+        const run=[];
+        for(let next=n;members.has(next);next=next.nextElementSibling)run.push(next);
+        const area=maskBounds(run.map(node=>boxes.get(node)),bounds);
+        if(!area)continue;
+        visible.push(...run);
         const wrap=el('g');
-        pendingMasks.push({wrap,sign,mask:'url(#'+key+')'});
+        pendingMasks.push({wrap,sign,mask:addMask(sign,area)});
         n.before(wrap);
-        while(members.has(wrap.nextElementSibling))wrap.append(wrap.nextElementSibling);
+        wrap.append(...run);
         cleanups.push(()=>wrap.replaceWith(...wrap.childNodes));
       }
     }
+    if(!visible.length)return;
     target.prepend(defs);
     cleanups.push(()=>defs.remove());
-    let lastProgress=0;
-    const loaded=()=>paintField(lastProgress);
-    if(!field.ready){
-      texture.addEventListener('load',loaded,{once:true});
-      cleanups.push(()=>texture.removeEventListener('load',loaded));
-    }
     function paintField(p){
-      lastProgress=p;
-      // An SVG mask with an undecoded image is fully transparent. Keep
-      // the previous composite visible until both masks can paint together.
+      // While loading, the clock stays on the original endpoint. A failed
+      // mask uses the same fallback for the entire interval.
       for(const {wrap,sign,mask} of pendingMasks){
         if(!field.ready)wrap.style.opacity=sign>0?p:1-p;
         else{
@@ -574,59 +518,66 @@
       pendingMasks.length=0;
       for(const paint of paints)paint(p);
     }
-    return {nodes:pieces,paint:paintField};
+    return {nodes:visible,paint:paintField,get pending(){return field.ready===undefined;}};
   }
 
-  function atlasScene({viewport,previous,previousCheckpoint,checkpoint,step,terrain,showCountries},nodes){
+  function atlasScene({viewport,backdrop,previous,previousCheckpoint,checkpoint,step,terrain,showCountries},nodes){
     const old=previous[0],target=nodes[0];
-    if(!old||!target||!old.hasAttribute('data-atlas')||!target.hasAttribute('data-atlas')){
-      const oldWrap=el('g',{'aria-hidden':'true','pointer-events':'none'}),newWrap=el('g');
-      oldWrap.append(...previous);newWrap.append(...nodes);
-      viewport.replaceChildren(oldWrap,newWrap);
-      return {
-        paint(p){oldWrap.setAttribute('opacity',1-p);newWrap.setAttribute('opacity',p);},
-        restore(){}
-      };
-    }
     old.setAttribute('aria-hidden','true');
     old.setAttribute('pointer-events','none');
     old.querySelectorAll('[tabindex]').forEach(n=>n.removeAttribute('tabindex'));
     old.querySelectorAll('.is-selected').forEach(n=>n.classList.remove('is-selected'));
-    old.querySelectorAll(':scope > [data-sea],:scope > rect').forEach(n=>n.remove());
-
     const cleanups=[];
-    const sameSurface=previousCheckpoint.atlas?.surface===checkpoint.atlas?.surface;
-    const oldSurface=old.querySelector(':scope > [data-surface]');
-    const newSurface=target.querySelector(':scope > [data-surface]');
-    const surfacePaints=[];
-    if(sameSurface){
-      oldSurface?.remove();
-    }else if(oldSurface&&newSurface){
-      const oldWidth=previousCheckpoint.atlas?.viewBox?.[2]||1774;
-      const newWidth=checkpoint.atlas?.viewBox?.[2]||1774;
-      if(oldWidth!==newWidth)oldSurface.setAttribute('transform',`scale(${(newWidth/oldWidth).toFixed(4)} 1)`);
-      target.insertBefore(oldSurface,newSurface.nextSibling);
-      cleanups.push(()=>oldSurface.remove());
-      surfacePaints.push(p=>{oldSurface.style.opacity=(1-p).toFixed(3);});
-    }
+    const oldSurface=backdrop.childElementCount>1?backdrop.lastElementChild:null;
+    if(oldSurface)cleanups.push(()=>oldSurface.style.removeProperty('opacity'));
 
+    // Keep shared streets, buildings and old sites opaque. Only expand the
+    // two sprite references for the duration of an actual change of towns.
+    const townKeys=new Map();
+    const splitTowns=previousCheckpoint.atlas?.towns!==checkpoint.atlas?.towns;
+    function partsOfTownLayer(layer){
+      const id=layer.getAttribute('href')?.slice(1);
+      const sheet=id&&document.getElementById(id);
+      if(!sheet||layer.style.display==='none')return [layer];
+      const group=el('g',{'pointer-events':'none','data-layer':'cities'});
+      for(const use of sheet.children){
+        const href=use.href.baseVal;
+        const symbol=document.getElementById(href.slice(1));
+        const part=el('use',{href});
+        // Equivalent symbols in different editions use different SVG prefixes.
+        townKeys.set(part,'town|'+symbol.innerHTML.replace(/#atlas-\d+-/g,'#'));
+        group.append(part);
+      }
+      layer.replaceWith(group);
+      cleanups.push(()=>group.replaceWith(layer));
+      return [...group.children];
+    }
     // Compare individual domains inside a grouped political piece. Keep
     // nested filter/clip stacks intact, in their original coordinate space.
     const parts=group=>Array.from(group.children).flatMap(n=>
+      splitTowns&&n.dataset.towns?partsOfTownLayer(n):
       n.matches('.atlas-area,.atlas-borders,.atlas-politics')?[...n.children]:
       n.matches('defs,clipPath,[data-surface],[data-sea],rect')?[]:[n])
-      .flatMap(n=>n.matches('g.pol-area[fill-opacity]')?[...n.children]:[n]);
+      .flatMap(n=>n.matches('g.pol-area[fill-opacity]')||
+        (n.matches('g.pol-area:not([opacity],[clip-path],[filter],[transform])')&&
+          [...n.children].every(child=>influences.has(child)))?[...n.children]:[n]);
     const washKey=n=>'wash|'+Array.from(n.querySelectorAll('circle'))
       .map(c=>[c.getAttribute('transform'),c.getAttribute('fill'),c.getAttribute('opacity')].join(',')).join(';');
-    const key=n=>n.dataset.piece?'piece|'+n.dataset.piece:
+    // A change of sprite sheet can leave coasts, roads and settlements
+    // untouched. Match by named coast and actual route geometry in that case.
+    const sharedCoast=previousCheckpoint.atlas.surface===checkpoint.atlas.surface&&
+      previousCheckpoint.atlas.edition!==checkpoint.atlas.edition;
+    const influenceKey=value=>sharedCoast?value.replace(/^url\(#atlas-\d+-politics-region-/,'url(#region-'):value;
+    const routeKey=node=>document.getElementById(node.dataset.piece).innerHTML
+      .replace(/#(atlas-\d+-politics-ppath-\d+)/g,(_,id)=>document.getElementById(id).getAttribute('d'));
+    const key=n=>influences.has(n)?'influence|'+influenceKey(influences.get(n).key):
+      sharedCoast&&n.matches('.pol-route')?'route|'+routeKey(n):
+      townKeys.has(n)?townKeys.get(n):n.dataset.piece?'piece|'+n.dataset.piece:
       n.matches('path')?'path|'+[n.getAttribute('d'),n.getAttribute('fill'),n.getAttribute('fill-opacity'),n.getAttribute('stroke'),n.getAttribute('transform')].join('|'):
       n.matches('circle')?'pin|'+[n.dataset.pin,n.getAttribute('cx'),n.getAttribute('cy'),n.getAttribute('transform')].join('|'):
       n.dataset.route?'route|'+n.dataset.route:
       n.matches('g[clip-path]')&&n.querySelector('circle')?washKey(n):
-      n.dataset.towns?'towns|'+n.dataset.towns:
-      n.dataset.city?'city|'+n.dataset.city+'|'+n.getAttribute('transform')+'|'+labelText(n):
-      n.matches('text')?'text|'+n.textContent+'|'+n.getAttribute('x')+'|'+n.getAttribute('y')+'|'+n.dataset.layer:
-      n.outerHTML;
+      n.dataset.towns?'towns|'+n.dataset.towns:n.outerHTML;
 
     const oldParts=parts(old),newParts=parts(target);
     const isLabel=n=>n.matches('text,[data-city]');
@@ -638,12 +589,18 @@
       if(!before.has(k))before.set(k,[]);
       before.get(k).push(n);
     }
-    const entering=[],outgoing=[];
+    const entering=[],outgoing=[],stationary=[],centres=[];
     for(const node of newParts){
       if(isLabel(node))continue;
       const list=before.get(key(node));
       if(list?.length){
-        list.shift().style.display='none';
+        const previous=list.shift();
+        previous.style.display='none';
+        const from=influences.get(previous),to=influences.get(node);
+        if(showCountries&&from&&to&&from.gradient!==to.gradient&&
+           (from.opacity!==to.opacity||from.shape.some((v,i)=>v!==to.shape[i])))
+          centres.push(morphInfluence(node,from,to,cleanups));
+        stationary.push(node);
       }else entering.push(node);
     }
     for(const list of before.values())for(const n of list)outgoing.push(n);
@@ -653,15 +610,35 @@
     if(showCountries&&Math.abs(step)===1){
       const [a,b]=step>0?[outgoing,entering]:[entering,outgoing];
       const [from,to]=step>0?[previousCheckpoint,checkpoint]:[checkpoint,previousCheckpoint];
-      const front=frontiers(a,b,target,from.atlas,terrain,to.frontOrigins||[],cleanups,to.atlas.index);
+      const front=frontiers(a,b,stationary,target,from.atlas,terrain,to.frontOrigins||[],cleanups,to.atlas.index);
       if(front)effects.push(front);
     }
     const moving=new Set(effects.flatMap(e=>e.nodes));
-    const oldLabels=oldParts.filter(n=>isLabel(n)&&!n.hasAttribute('data-label-hidden')&&getComputedStyle(n).visibility!=='hidden');
-    const newLabels=newParts.filter(n=>isLabel(n)&&!n.hasAttribute('data-label-hidden')&&getComputedStyle(n).visibility!=='hidden');
-    for(const n of oldParts)if(isLabel(n)&&!oldLabels.includes(n))n.style.display='none';
-    const unusedOld=new Set(oldLabels);
+    const shown=n=>!n.hasAttribute('data-label-hidden')&&getComputedStyle(n).visibility!=='hidden';
+    const oldLabels=oldParts.filter(n=>isLabel(n)&&shown(n));
+    const newLabels=newParts.filter(n=>isLabel(n)&&shown(n));
+    // Read computed visibility in one batch before changing any display styles.
+    const captions=new Set([...oldLabels,...newLabels].filter(n=>n.dataset.city)
+      .map(n=>n.querySelector('text')).filter(shown));
+    const boxes=new Map([...oldLabels,...newLabels,...captions].map(n=>[n,n.getBoundingClientRect()]));
+    const pairs=[],unusedOld=new Set(oldLabels);
+    for(const n of oldParts)if(isLabel(n)&&!unusedOld.has(n))n.style.display='none';
     const gliding=[],fadingOut=[],fadingIn=[];
+    function appear(node){
+      fadingIn.push(node);
+      cleanups.push(()=>node.style.removeProperty('opacity'));
+    }
+    function glide(node,from){
+      const oldPos=labelCoords(from),nextPos=labelCoords(node);
+      const dx=oldPos[0]-nextPos[0],dy=oldPos[1]-nextPos[1];
+      if(Math.hypot(dx,dy)<.6)return;
+      const baseTransform=node.getAttribute('transform')||'';
+      gliding.push({nextNode:node,dx,dy,oldPos,nextPos,baseTransform,isCity:Boolean(node.dataset.city)});
+      cleanups.push(()=>{
+        if(baseTransform)node.setAttribute('transform',baseTransform);
+        else node.removeAttribute('transform');
+      });
+    }
     for(const nextNode of newLabels){
       const name=labelText(nextNode),nextPos=labelCoords(nextNode);
       let match=null,bestDist=Infinity;
@@ -674,47 +651,58 @@
       }
       if(match&&bestDist<240){
         unusedOld.delete(match);
+        glide(nextNode,match);
+        // Collision selection hides the caption, never its city. Keep the
+        // marker steady when the space for its name changes between dates.
+        if(nextNode.dataset.city){
+          const a=match.querySelector('text'),b=nextNode.querySelector('text');
+          const was=captions.has(a),now=captions.has(b);
+          if(was&&!now){
+            match.querySelector('circle').style.display='none';
+            fadingOut.push(a);
+            continue;
+          }
+          if(!was&&now)appear(b);
+          if(was&&now){
+            pairs.push({from:boxes.get(a),to:boxes.get(b),canBend:false});
+            glide(b,a);
+          }
+        }else pairs.push({from:boxes.get(match),to:boxes.get(nextNode),canBend:true});
         match.style.display='none';
-        const oldPos=labelCoords(match);
-        const dx=oldPos[0]-nextPos[0],dy=oldPos[1]-nextPos[1];
-        if(Math.hypot(dx,dy)>=0.6){
-          const baseTransform=nextNode.getAttribute('transform')||'';
-          gliding.push({nextNode,dx,dy,oldPos,nextPos,baseTransform,isCity:Boolean(nextNode.dataset.city)});
-          cleanups.push(()=>{
-            if(baseTransform)nextNode.setAttribute('transform',baseTransform);
-            else nextNode.removeAttribute('transform');
-          });
-        }
-      }else{
-        fadingIn.push(nextNode);
-        cleanups.push(()=>nextNode.style.removeProperty('opacity'));
-      }
+      }else appear(nextNode);
     }
     for(const rem of unusedOld)fadingOut.push(rem);
 
+    const {span,bends}=planCaptions(fadingOut.map(n=>boxes.get(n)),fadingIn.map(n=>boxes.get(n)),pairs);
+    for(const item of gliding)item.bend=bends.get(boxes.get(item.nextNode))??0;
+    const textFades=[...fadingOut,...fadingIn].map(n=>({n,enter:fadingIn.includes(n),length:span.get(boxes.get(n))??1}));
     const fadeInArt=entering.filter(n=>!moving.has(n));
-    for(const node of fadeInArt)cleanups.push(()=>node.style.removeProperty('opacity'));
+    for(const node of fadeInArt)cleanups.push(()=>{
+      node.style.removeProperty(influences.has(node)?'fill-opacity':'opacity');
+      // The nested political paths are matched by their original markup.
+      if(node.getAttribute('style')==='')node.removeAttribute('style');
+    });
     const fades=[...outgoing.filter(n=>!moving.has(n)),...fadeInArt].map(n=>({
-      n,enter:fadeInArt.includes(n),alpha:Number(n.getAttribute('opacity')??1)
+      n,enter:fadeInArt.includes(n),local:influences.has(n),alpha:Number(n.getAttribute(influences.has(n)?'fill-opacity':'opacity')??1)
     }));
     return {
-      duration:effects.length?1750:undefined,
+      duration:effects.length||centres.length?1750:undefined,
+      get pending(){return effects.some(effect=>effect.pending);},
       paint(p){
-        for(const fn of surfacePaints)fn(p);
+        if(oldSurface)oldSurface.style.opacity=(1-p).toFixed(3);
         for(const effect of effects)effect.paint(step<0?1-p:p);
-        for(const {n,enter,alpha} of fades)n.style.opacity=(alpha*(enter?p:1-p)).toFixed(3);
-        for(const {nextNode,dx,dy,oldPos,nextPos,baseTransform,isCity} of gliding){
+        for(const paint of centres)paint(p);
+        for(const {n,enter,local,alpha} of fades)n.style[local?'fillOpacity':'opacity']=(alpha*(enter?p:1-p)).toFixed(3);
+        for(const {nextNode,dx,dy,oldPos,nextPos,baseTransform,isCity,bend} of gliding){
           if(isCity){
             const cx=oldPos[0]+(nextPos[0]-oldPos[0])*p,cy=oldPos[1]+(nextPos[1]-oldPos[1])*p;
             nextNode.setAttribute('transform',`translate(${cx.toFixed(2)} ${cy.toFixed(2)})`);
           }else{
-            nextNode.setAttribute('transform',`translate(${(dx*(1-p)).toFixed(2)} ${(dy*(1-p)).toFixed(2)})`+(baseTransform?' '+baseTransform:''));
+            const x=dx*(1-along(p,bend)),y=dy*(1-along(p,-bend));
+            nextNode.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`+(baseTransform?' '+baseTransform:''));
           }
         }
-        const labelOut=(1-smoothStep(p/0.5)).toFixed(3);
-        const labelIn=smoothStep((p-0.5)/0.5).toFixed(3);
-        for(const n of fadingOut)n.style.opacity=labelOut;
-        for(const n of fadingIn)n.style.opacity=labelIn;
+        for(const {n,enter,length} of textFades)n.style.opacity=1-smoothStep((enter?1-p:p)/length);
       },
       restore(){
         for(let i=cleanups.length-1;i>=0;i--)cleanups[i]();
@@ -723,10 +711,21 @@
     };
   }
 
+  // One touch sample can cross a full tick on a phone. Never drop an
+  // adjacent move because of its speed. Bound the work left behind the finger.
+  function canScrub(delta,lag,pixels){
+    const distance=Math.abs(lag);
+    return distance<=1||distance<2&&(Math.abs(delta)<=1||Math.abs(pixels)<=8);
+  }
+
   // Follow a fractional position without crossing a checkpoint in one frame.
-  function followFrame(value,target,elapsed,migration=false){
+  function followFrame(value,target,elapsed,migration=false,duration=0){
     // A long upload frame must not consume most of the drift phase at once.
-    const limit=Math.min(migration ? .04 : .2,Math.max(0,elapsed)/(migration?450:105));
+    const dt=Math.max(0,elapsed);
+    const limit=duration?Math.min(dt,50)/duration:Math.min(migration ? .04 : .2,dt/(migration?450:105));
+    // Land exactly on the endpoint. A rounding remainder on reversal
+    // would otherwise pause the clock before the scene can be released.
+    if(Math.abs(target-value)<=limit+1e-8)return target;
     return value+Math.max(-limit,Math.min(limit,target-value));
   }
 
@@ -736,10 +735,9 @@
     const {viewport,transition,onProgress,onFinish}=options;
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     if(motion.matches){onProgress(1);return null;}
-    const nodes=Array.from(viewport.children),migration=transition.kind==='migration'||transition.kind==='atlas-migration';
-    const scene=transition.kind==='atlas-migration'?window.LotmMigration.scene(options,nodes):
-      transition.kind==='atlas'?atlasScene(options,nodes):
-      migration?migrationScene(options,nodes):politicalScene(options,nodes);
+    const nodes=Array.from(viewport.children),migration=transition.kind==='atlas-migration';
+    const scene=transition.kind==='rail'?{paint(){},restore(){}}:
+      migration?window.LotmMigration.scene(options,nodes):atlasScene(options,nodes);
     const duration=scene.duration||options.duration;
     const start=options.startProgress||0;
     viewport.dataset.transitionFrom=options.previousCheckpoint.id;
@@ -774,10 +772,19 @@
     function tick(time){
       frame=0;
       const target=options.targetProgress?.();
+      if(scene.pending){
+        if(target!==null&&target<=0){finish(true);return;}
+        frame=requestAnimationFrame(tick);
+        return;
+      }
       if(target!=null){
         const elapsed=clock.last===null?16:time-clock.last;
         clock.last=time;
-        const next=followFrame(progress,target,elapsed,migration);
+        // A deliberate step and a finger use the same rendered position.
+        // Grabbing or reversing a step must not restart the animation clock.
+        const timed=options.stepping?.()&&target>=0&&target<=1;
+        const candidate=clamp01(followFrame(progress,target,elapsed,migration,timed?duration:0));
+        const next=scene.limit?scene.limit(progress,candidate):candidate;
         if(next<=0||next>=1){finish(next<=0);return;}
         paint(next,true);
         if(Math.abs(next-target)<1e-8){clock.last=null;return;}
@@ -793,9 +800,11 @@
     document.addEventListener('visibilitychange',resetClock);
     paint(start);
     frame=requestAnimationFrame(tick);
+    finish.pause=()=>{cancelAnimationFrame(frame);frame=0;resetClock();};
     finish.wake=()=>{if(!frame&&!done)frame=requestAnimationFrame(tick);};
     return finish;
   }
-  const api={followFrame,arrivalTimes,advanceFrame,compactCheckpoints,yearRange,timelineLayout,travelDuration,territorialChanges,between,animate};
+  const api={canScrub,followFrame,arrivalTimes,advanceFrame,ellipseBounds,maskBounds,prepareInfluences,planCaptions,
+    compactCheckpoints,yearRange,timelineLayout,travelDuration,territorialChanges,between,animate};
   if(typeof module==='object'&&module.exports)module.exports=api;else window.LotmMapTransition=api;
 })();

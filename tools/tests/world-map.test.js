@@ -171,12 +171,69 @@ for(const name of ['伦堡','马锡','塞加尔']){
 assert.equal(at('event-history-roselle-assassination').transition,undefined,'1198 must not replay the earlier independence');
 console.log('Sourced transitions: chronology, source guards and war-result checkpoints pass.');
 const motion=require('../../source/js/map-transition');
+assert.ok(motion.canScrub(.4,.4,3)&&motion.canScrub(-.4,-.4,-3),'A short move inside a tick works at any sampling rate');
+assert.ok(motion.canScrub(1.2,1.3,7),'A phone touch can span more than one narrow tick');
+assert.ok(!motion.canScrub(1.4,1.4,64),'A large displacement in a single sample skips the intervening maps');
+assert.ok(!motion.canScrub(.1,-2,1),'Do not play catch-up after a burst of input');
+assert.ok(!motion.canScrub(3,3,20),'A large jump never queues the intervening scenes');
+assert.equal(motion.followFrame(0,1,16,false,1750),16/1750,'Single steps use the scene duration');
+assert.equal(motion.followFrame(.5,0,400,true,4200),.5-50/4200,'Reversing a step resumes at the displayed frame and caps long frames');
+{
+ let position=0;
+ for(const target of [1,0])for(let frame=0;frame<5;frame++)
+  position=motion.followFrame(position,target,16,true,4200);
+ assert.equal(position,0,'A reversed migration must release the active scene exactly at the origin');
+}
 assert.equal(motion.followFrame(0,1,150,true),.04,'Texture upload stalls must not skip plate drift');
 assert.equal(motion.followFrame(.5,.5,500),.5,'A held thumb must hold its frame');
 assert.equal(motion.followFrame(.5,.75,1000),.7,'A slow frame cannot skip the interval');
 assert.equal(motion.followFrame(.5,.25,1000),.3,'Reversing uses the same speed cap');
 assert.equal(motion.followFrame(.5,.55,16),.55);
 assert.ok(motion.followFrame(0,1,16,true)<motion.followFrame(0,1,16));
+{
+  // A rotated influence must fit without a world-sized background.
+  const bounds=motion.ellipseBounds([100,100,40,10,Math.PI/2]);
+  assert.ok(Math.abs(bounds.width-20)<1e-8&&Math.abs(bounds.height-80)<1e-8);
+  assert.equal(bounds.x,90);
+  assert.equal(bounds.y,60);
+  const view={x:30,y:40,width:160,height:80};
+  assert.equal(motion.maskBounds([bounds],{...view,x:200}),null,'A hidden front needs no mask');
+  assert.deepEqual(motion.maskBounds([bounds],view),{x:85,y:55,width:30,height:65},
+    'Clip one front to its own extent and the viewport, including the boundary stroke');
+  assert.deepEqual(motion.maskBounds([bounds,{x:48,y:45,width:4,height:20}],view),
+    {x:43,y:40,width:72,height:80},'Consecutive strokes share a single local mask');
+}
+{
+  const box=(left,top,right,bottom)=>({left,top,right,bottom});
+  const ridge=box(115,61,181,77),from=box(141,81,185,96),to=box(213,51,257,67);
+  const old=box(400,400,440,420),replacement=box(420,405,460,421),other=box(500,500,540,515);
+  const fixed={from:ridge,to:ridge};
+  const {bends,span}=motion.planCaptions([old],[replacement,other],[fixed,{from,to,canBend:true}]);
+  assert.equal(span.get(old),.5);
+  assert.equal(span.get(replacement),.5);
+  assert.ok(!span.has(other),'Unrelated names must not disappear together at the midpoint');
+  assert.equal(bends.get(to),1,'A moving name clears the mountain label before moving north');
+  const reverse=motion.planCaptions([],[],[fixed,{from:to,to:from,canBend:true}]);
+  assert.equal(reverse.bends.get(from),-1,'The return trip follows the same path');
+
+  const near={from:box(328,137,372,153),to:box(328,134,372,149),canBend:true};
+  const far={from:box(251,148,317,163),to:box(319,153,385,168),canBend:true};
+  const moving=motion.planCaptions([],[],[far,near]);
+  assert.equal(moving.bends.get(near.to),0);
+  assert.equal(moving.bends.get(far.to),-1,'Allow for the other moving name on a narrow screen');
+
+  // 2348 aftermath to the declining court. A straight line crosses the
+  // wolves and the steep detour clips the fog barrier on the opposite side.
+  const barrier=box(865,304.5,909,320.5);
+  const passage=[
+    {from:barrier,to:barrier},
+    {from:box(717.8,268.4,761.8,284.4),to:box(709.7,268.4,753.7,284.4),canBend:true},
+    {from:box(772.7,254.2,877.6,275.2),to:box(678.5,304.2,783.4,325.2),canBend:true}
+  ];
+  const returning=passage.map(({from,to,canBend})=>({from:to,to:from,canBend}));
+  assert.equal(motion.planCaptions([],[],passage).bends.get(passage[2].to),-.5);
+  assert.equal(motion.planCaptions([],[],returning).bends.get(passage[2].from),.5);
+}
 {
   // A split between two neighbours, with only the northern side involved.
   const w=11,n=w*w,old=new Uint8Array(n),next=new Uint8Array(n),cost=new Uint8Array(n);
@@ -208,7 +265,7 @@ assert.equal(motion.between(prehistoric,firstEra).transition.kind,'migration');
 assert.equal(motion.between(firstEra,prehistoric).reverse,true);
 assert.equal(motion.between(prehistoric,live.checkpoints[2]),null,'Migration only joins prehistory and the first era');
 assert.ok(firstEra.transition.splits.every(s=>Number.isInteger(s.ring)&&s.at.length===2&&s.at.every(n=>n>=0&&n<=1)));
-const {phases}=require('../../source/js/map-migration');
+const {phases,migrationLimiter}=require('../../source/js/map-migration');
 const migrationMesh=require('../lib/atlas-mesh');
 const plates=firstEra.transition.plates;
 const mesh=migrationMesh(plates,live.geometry.viewBox);
@@ -221,7 +278,26 @@ assert.ok(phases(.8).shape===1&&phases(.8).shift>0&&phases(.8).shift<1);
 for(let i=0;i<=100;i++){
  const forward=phases(i/100),back=phases(1-i/100,true);
  assert.ok(!forward.shift||forward.shape===1,'Translation must follow deformation');
+ assert.ok(!forward.labels||forward.shift===1,'Do not pin labels onto moving land');
  for(const key of Object.keys(forward))assert.ok(Math.abs(forward[key]-back[key])<1e-12);
+}
+for(const reverse of [true,false])for(const scale of [.7,2.2,5]){
+ const limit=migrationLimiter(mesh,scale,reverse);
+ let t=0;
+ for(const goal of [.95,.17,1,0]){
+  for(let frame=0;t!==goal;frame++){
+   assert.ok(frame<300,'The slider must reach the requested position');
+   const next=limit(t,motion.followFrame(t,goal,120,true));
+   const a=phases(t,reverse),b=phases(next,reverse);
+   assert.ok(Math.abs(a.labels-b.labels)<=.14,'First epoch captions must not flash at the endpoint');
+   for(const [x,y,u,v,dx,dy] of mesh.vertices){
+    const delta=(start,end,offset)=>(end-offset-start)*(b.shape-a.shape)+offset*(b.shift-a.shift);
+    assert.ok(scale*Math.hypot(delta(x,u,dx),delta(y,v,dy))<=12.00001,'A long frame skipped a coast position');
+   }
+   t=next;
+  }
+  assert.equal(limit(t,t),t);
+ }
 }
 assert.equal(motion.travelDuration(0,50,'atlas-migration'),4200);
 console.log('Animation routing: initial load, skipped nodes and reverse playback pass.');
@@ -465,9 +541,54 @@ for(const id of ['event-0012','event-0104']){
 console.log('Map labels: former-territory fills suppress duplicate annotations without deleting sources or unrelated labels.');
 
 const {selectLabels}=require('../../source/js/map-data');
+const continent={name:'北大陆',layer:'regions',at:[100,100],size:15};
+const river={name:'河流',layer:'terrain',at:[100,100],size:11};
+const realm={name:'帝国',layer:'countries',at:[100,100],size:15};
+const sparse={atlas:{labels:[continent,river]}},dense={atlas:{labels:[continent,river,realm]}};
+const common=transport.overviewPositions([sparse,dense],.8);
+assert.deepEqual(common,transport.overviewPositions([dense,sparse],.8),'A shared position cannot depend on traversal order');
+assert.deepEqual([...common.keys()],['北大陆'],'Keep short-lived terrain names at their authored positions');
+assert.notDeepEqual(common.get('北大陆'),realm.at);
+assert.deepEqual(transport.overviewPositions([sparse],.8).get('北大陆'),[100,100],'Keep the original anchor if there is room');
+const ridge={name:'山脉',layer:'terrain',at:[120,120],size:11};
+const portCaption={name:'港口',layer:'cities',point:[120,106],at:[120,116],size:10};
+const island={name:'海岛',layer:'regions',at:[200,130],size:11};
+const coast={atlas:{labels:[ridge,portCaption,island]}};
+const war={atlas:{labels:[ridge,portCaption,island,{name:'北进',layer:'countries',at:[120,120],size:11}],
+ routes:[{name:'渡海',at:[200,130]}]}};
+const positions=transport.overviewPositions([coast,war,coast],1);
+assert.deepEqual(positions.get('山脉'),ridge.at,'Move the temporary note before moving the mountains');
+assert.notDeepEqual(positions.get('北进'),ridge.at);
+assert.notDeepEqual(positions.get('渡海'),island.at);
+assert.ok(!positions.has('海岛')&&!positions.has('港口'),'Pins and port captions keep their own anchor');
+const moved={atlas:{labels:[{...ridge,at:[220,222]}]}};
+assert.ok(!transport.overviewPositions([coast,moved,moved],1).has('山脉'),'A real terrain change must retain both positions');
+{
+ const temporary={...realm,at:[120,139]};
+ const frames=[[ridge],[ridge,temporary],[ridge]];
+ const plan=transport.captionLayout(frames,new Map(),1,false,{left:0,right:300},(name,em)=>[name.length*em,1.4*em]);
+ for(const scene of plan){
+  const {visible,dx,dy}=scene.get(ridge.name);
+  assert.deepEqual([visible,dx,dy],[true,0,0],'A temporary country must not hide or shift the ridge');
+ }
+ const country=plan[1].get(temporary.name);
+ assert.ok(country.visible&&!transport.captionOverlap(country,plan[1].get(ridge.name)));
+ assert.ok(!plan[0].has(temporary.name)&&!plan[2].has(temporary.name),'A real single-period name must stay confined to its own date');
+ assert.deepEqual(temporary.at,[120,139],'Displacing text must not rewrite source positions');
+}
 const box=(left,top,right,bottom)=>({left,top,right,bottom});
 const collision=[{index:0,priority:3,box:box(0,0,60,20)},{index:1,priority:1,box:box(10,5,80,25)},{index:2,priority:1,box:box(100,0,160,20)}];
 assert.deepEqual(selectLabels(collision),[1,2],'Country names take precedence over colliding continental labels');
+const seamOffsets=new Map();
+const seamLabel={index:0,priority:1,area:true,box:{...box(-2,0,38,20),width:40,height:20}};
+assert.deepEqual(selectLabels([seamLabel],3,seamOffsets,{left:0,right:100}),[0]);
+assert.deepEqual(seamOffsets.get(0),[6,0],'Keep captions clear of the neighbouring world copy');
+assert.deepEqual(selectLabels([{...seamLabel,area:false}],3,seamOffsets,{left:0,right:100}),[],'Never show half a fixed caption at the seam');
+for(const list of [[0,1],[1,0]]){
+ const rivals=list.map((id,index)=>({index,priority:1,box:box(0,0,40,20),key:['B','A'][id],frequency:[30,3][id]}));
+ assert.deepEqual(selectLabels(rivals),[list.indexOf(0)],'Prefer recurring names regardless of export order');
+ assert.deepEqual(selectLabels(rivals.map(r=>({...r,frequency:1}))),[list.indexOf(1)],'Ties use a stable name');
+}
 const capitalOffsets=new Map();
 const capitalLabel={index:3,priority:2,point:{x:40,y:30},box:{...box(25,10,55,20),width:30,height:10}};
 assert.deepEqual(selectLabels([collision[1],capitalLabel],6,capitalOffsets),[1,3]);

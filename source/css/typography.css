@@ -74,6 +74,3 @@ h3 { font-size: var(--text-subheading); line-height: 1.45; }
 .world-map .map-timebar,.world-map .map-svg,.world-map .map-panel summary { font-family:var(--font-ui); font-size:var(--text-ui); }
 .world-map button,.world-map input { font-size:var(--text-ui); }
 .world-map .map-ticks { font-size:var(--text-meta); }
-.world-map .map-region text { font-size:22px; }
-.world-map .map-geographic-labels,.world-map .map-area-label { font-size:20px; }
-.world-map .map-city text { font-size:11px; }
