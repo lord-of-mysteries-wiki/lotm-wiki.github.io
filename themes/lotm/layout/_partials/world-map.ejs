@@ -1,13 +1,10 @@
 <%
   const data=world_map_data();
   const keys=new Set([
-    'map_year_format','map_earth_info','map_hover_hint','map_preview_entry','map_nearby',
+    'map_earth_info','map_hover_hint','map_preview_entry','map_nearby',
     'map_city_schematic','map_related_site','map_source','map_boundary_inferred','map_select','map_hide_layers','map_restore_layers',
     ...data.checkpoints.map(c=>'map_era_'+c.era)
   ]);
-  for(const base of [data.geometry,...Object.values(data.variants),...Object.values(data.basemaps)]){
-    for(const label of base.labels||[])if(label.key)keys.add(label.key);
-  }
   const labels=Object.fromEntries([...keys].map(key=>[key,__(key)]));
 %>
 <main class="world-map" data-world-map>
@@ -24,7 +21,7 @@
   </section>
   <div class="map-workspace">
     <section class="map-canvas" aria-label="<%=__('map_title')%>">
-      <svg class="map-svg" preserveAspectRatio="xMidYMid meet" viewBox="<%=data.geometry.viewBox.join(' ')%>" role="group" aria-label="<%=__('map_title')%>"><defs data-map-static></defs><g id="map-world-scene" data-map-viewport></g></svg>
+      <svg class="map-svg" preserveAspectRatio="xMidYMid meet" viewBox="<%=data.geometry.viewBox.join(' ')%>" role="group" aria-label="<%=__('map_title')%>"><defs data-map-static></defs><g id="map-world-scene"><g data-map-base pointer-events="none"></g><g data-map-viewport></g></g></svg>
       <button type="button" class="map-retry" data-map-retry hidden><%=__('map_retry')%></button>
       <div class="map-zoom">
         <button data-zoom="in" aria-label="<%=__('map_zoom_in')%>"><svg class="wiki-icon" aria-hidden="true" focusable="false"><use href="#wiki-icon-plus"></use></svg></button>

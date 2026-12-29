@@ -101,10 +101,63 @@ const settlements=new Map([
   ['新月城',['月城','在罗思德群岛定居']]
 ]);
 
-function attachPlaces(pages,existing,excerpt,urlFor){
+// The offline drawings fit text separately. For a shared site use the
+// opening map's layout, then the most common layout in the other scenes.
+// Keep the historical role, owner, and physical point on the original row.
+function sharedLayouts(openingScene){
+  const groups=new Map();
+  // The entrance on the island and the opening left after its submergence
+  // use different terrain anchors. Keep both as drawn in the atlas.
+  const key=l=>[l.layer,l.name,l.point,l.name==='深渊入口'?l.at:null].join('|');
+  const siteKey=l=>'site|'+l.point;
+  function vote(id,layout,opening){
+    if(!groups.has(id))groups.set(id,new Map());
+    const choices=groups.get(id);
+    const k=[layout.at,layout.size,!!layout.detail].join('|');
+    if(!choices.has(k))choices.set(k,{layout,count:0});
+    const choice=choices.get(k);
+    choice.count++;
+    if(opening)choice.opening=true;
+  }
+  for(const [sceneId,scene] of atlas.scenes.entries()){
+    for(const index of scene.labels){
+      const row=atlas.labels[index],id=key(row);
+      vote(id,row,sceneId===openingScene);
+      if(row.point)vote(siteKey(row),row,sceneId===openingScene);
+      if(row.political?.at)vote(id+'|political',row.political,sceneId===openingScene);
+    }
+  }
+  function preferred(id){
+    const choices=groups.get(id);
+    if(!choices||choices.size===1)return;
+    return [...choices.values()].sort((a,b)=>
+      Number(!!b.opening)-Number(!!a.opening)||b.count-a.count)[0].layout;
+  }
+  return atlas.labels.map(row=>{
+    const id=key(row),base=preferred(id);
+    const political=row.political?.at&&preferred(id+'|political');
+    const site=row.point&&preferred(siteKey(row));
+    if(!base&&!political&&!site)return row;
+    const result={...row};
+    if(base){
+      // Keep real movement of political centres, not small typesetting shifts.
+      if(row.layer!=='countries'||Math.hypot(row.at[0]-base.at[0],row.at[1]-base.at[1])<=10)result.at=base.at;
+      result.size=base.size;
+      result.detail=base.detail;
+    }
+    // A settlement can become a capital or a ruin at the same location.
+    // Share the text anchor only, preserving its own name, rank and link.
+    if(site)result.at=site.at;
+    if(political)result.political={...row.political,at:political.at,size:political.size};
+    return result;
+  });
+}
+
+function attachPlaces(pages,existing,excerpt,urlFor,openingScene){
   const {cities:index,topics}=placeIndex(pages);
   const cities=new Map();
-  const labels=atlas.labels.map(label=>{
+  const layouts=sharedLayouts(openingScene);
+  const labels=layouts.map((label,i)=>{
     const {name,layer,point,...layout}=label;
     assert(isPoint(label.at)&&label.size>0&&['regions','terrain','countries','cities'].includes(layer),'无效地图标注 '+name);
     if(layer!=='cities')return label;
@@ -134,7 +187,7 @@ function attachPlaces(pages,existing,excerpt,urlFor){
       };
     }
     if(!city)return label;
-    cities.set(label,city);
+    cities.set(atlas.labels[i],city);
     return {name,layer,...layout,city:city.id};
   });
   function topicsForScene(scene,regions,barriers){
@@ -195,8 +248,6 @@ function attachPlaces(pages,existing,excerpt,urlFor){
     });
     const trier=placed.find(city=>city.id==='trier');
     if(trier&&existing.has('地下旧特里尔'))placed.push({...existing.get('地下旧特里尔'),at:trier.at});
-    const ruins=existing.get('夜之国遗址');
-    if(scene.era===5&&ruins&&!placed.some(city=>city.id===ruins.id))placed.push({...ruins,at:atlas.ruins});
     assert.equal(new Set(placed.map(c=>c.id)).size,placed.length,'同期城市入口重复');
     return {indices,placed};
   }};
@@ -279,7 +330,8 @@ function applyAtlas(model,pages,excerpt,urlFor,eventFor){
   assert(opening,'缺少《诡秘之主》开篇地图事件');
   assert.deepEqual(model.geometry.viewBox,atlas.viewBox,'地图分期与主画布坐标不符');
   const existing=new Map(opening.cities.map(c=>[shortName(c.name),c]));
-  const places=attachPlaces(pages,existing,excerpt,urlFor);
+  const openingScene=atlas.periods.find(p=>p.era===opening.era&&parseInt(p.key,10)===parseInt(opening.date,10)).scene;
+  const places=attachPlaces(pages,existing,excerpt,urlFor,openingScene);
   const fourth=fourthEdition(model,pages,excerpt,urlFor);
   const {sea,lines,scenes}=atlas;
   const editions=Object.fromEntries(Object.entries(atlas.editions).map(([era,assets])=>[era,
@@ -354,6 +406,20 @@ function applyAtlas(model,pages,excerpt,urlFor,eventFor){
       regions,cities:placed,barriers:source.barriers,landforms:[],
       annotations:places.topicsForScene(drawing,regions,source.barriers),geography:[]};
   });
+  // A region may be identified only by its physical name in this period.
+  // Reuse that exact topic for the polygon as well as the text hit target.
+  for(const frame of frames){
+    const captions=model.atlas.scenes[frame.atlas].labels.map(i=>places.labels[i]);
+    const locations=new Set(captions.filter(l=>l.layer==='terrain'&&l.political).map(l=>l.name));
+    if(!locations.size)continue;
+    frame.regions=frame.regions.map(region=>{
+      if(captions.some(l=>l.layer==='countries'&&l.name===region.title))return region;
+      const matches=frame.annotations.filter(a=>a.sourcePath===region.sourcePath&&locations.has(a.name));
+      if(matches.length!==1)return region;
+      const {name,url,excerpt,excerptSources}=matches[0];
+      return {...region,title:name,url,excerpt,excerptSources};
+    });
+  }
   const openingChange=model.checkpoints.find(c=>c.transition?.kind==='migration');
   assert(openingChange?.id===frames[1].id&&openingChange.transition.from===frames[0].id&&editions[0].distances,
     '史前迁移必须连接图集的前两个节点');

@@ -1,6 +1,6 @@
 ---
 translation_of: "worldview/countries/entries/白银之国.md"
-source_revision: "6d565223f2c89850ea36829167fbfcc966336ff5678b3065c0fcf54d5ad23339"
+source_revision: "422afa5489c1e292ffd9745422aa99d1d8082fc38c7a6951f0d9558fef485af8"
 ---
 
 The Kingdom of Silver was once ruled by the Giant King’s Court and later came under the [Ancient Sun God](../../../characters/entries/远古太阳神/). Its founding date and former boundaries are unknown. After the Cataclysm, its cities fell one by one. The survivors gathered in the City of Silver, in the [Forsaken Land of the Gods](神弃之地.html). (*Lord of Mysteries*, vol. 1, chs. 137–138 and vol. 3, chs. 41, 186.)
@@ -9,6 +9,7 @@ The Kingdom of Silver was once ruled by the Giant King’s Court and later came 
 
 - **City of Silver.** Before the evacuation, the city stood near the Giant King’s Court. A grove of twisted trees grew outside the city, and barren plains stretched to the north. The sun, moon, and stars were absent from the sky. The residents depended on lightning for light. When it subsided, they lit candles and stood watch for monsters. (*Lord of Mysteries*, vol. 1, chs. 137–138, vol. 3, ch. 184, and vol. 6, chs. 20, 26.)
 - **Giant King’s Court.** Descendants of the kingdom knew where the ruins stood. From a boy’s account Colin suspected there was a route to the coast behind the Court. The explorers could see the sea from the Court but did not find a route at first. A later party discovered a hidden path around the peak. The sea proved illusory, and exposure caused their bodies to begin disintegrating. The presence of the Dark Angel asleep in the palace also made entry dangerous. (*Lord of Mysteries*, vol. 2, ch. 253, vol. 5, chs. 173, 176–177, and vol. 6, ch. 66.)
+- **Forest of Decay.** The forest lies on a mountain near the Giant King’s Court. [Groselle](../../../characters/entries/格罗塞尔/) once stood guard outside it. An expedition from the City of Silver passed through the forest and followed a barren tunnel into the Court. (*Lord of Mysteries*, vol. 3, chs. 216, 237, and vol. 5, chs. 167–169.)
 - **Afternoon Town.** An outpost for expeditions to the Court. City of Silver records described a town of humans and giants where it was always afternoon during the day. The explorers found it dim and decayed, rising from the foot of the mountain in three tiers. Its earlier political allegiance is unclear. (*Lord of Mysteries*, vol. 3, chs. 155, 184.)
 - **Nois City.** Ruins north of the City of Silver, home to monsters called shapeshifters. Colin described it as formerly subject to the Giant King’s Court, near the realm ruled by the demonic wolf king [Flegrea](../../../characters/entries/弗雷格拉/). Its precise position within the old political order is unclear. (*Lord of Mysteries*, vol. 4, chs. 201, 205 and vol. 6, ch. 27.)
 - **The dry riverbed** winds halfway around Nois City. Both the City of Silver’s expedition and Klein found it dry. (*Lord of Mysteries*, vol. 4, ch. 205 and vol. 6, ch. 31.)

@@ -5,9 +5,13 @@ const assert=require('node:assert/strict');
 const html=fs.readFileSync('public/index.html','utf8');
 const match=html.match(/<script type="application\/json" data-map-data>([\s\S]*?)<\/script>/);
 assert.ok(match,'首页缺少共享地图数据');
-const data=require('../source/js/map-data').decode(JSON.parse(match[1]));
+const transport=require('../source/js/map-data');
+const data=transport.decode(JSON.parse(match[1]));
 const motion=require('../source/js/map-transition');
 const timeline=motion.compactCheckpoints(data.checkpoints);
+const compactStops=motion.timelineLayout(timeline).positions;
+assert.ok(compactStops.every((at,i)=>!i||(at-compactStops[i-1])*248/1000>=5),
+ '390 像素宽的手机上，每段滑轨应至少留出 5 像素供拖动');
 const prehistory=timeline.filter(c=>c.era===0);
 const first=timeline.filter(c=>c.era===1);
 const second=timeline.filter(c=>c.era===2);
@@ -37,8 +41,20 @@ assert.deepEqual(third.map(c=>c.label),['隐秘传教','光辉年代','1086年',
 assert.deepEqual(fourth.map(c=>c.label),['纷争年代','112年','396年','510年','1047年','1053年','1210年']);
 assert.ok(timeline.every(c=>c.atlas&&c.atlas.surface&&c.atlas.detail),'全部 38 期应接入新版图集');
 assert.equal(third.find(c=>c.label==='大灾变').atlas.surface,fourth[0].atlas.surface,'大灾变应与第四纪共用灾后底图');
-assert.equal(first.find(c=>c.label==='566年').atlas.surface,second[0].atlas.surface,'第一纪 566 年应与第二纪共用封印后底图');
-assert.equal(second.find(c=>c.label==='2561年').atlas.surface,third[0].atlas.surface,'第二纪 2561 年应与第三纪灾前共用底图');
+const island=second[0].atlas;
+assert.ok(island.patch&&island.patchBox?.length===4,'第二纪应有独立的初始岛地形');
+const [ix,iy,iw,ih]=island.patchBox;
+assert.ok(ix>=0&&iy>=0&&iw>0&&ih>0&&ix+iw<=mapWidth&&iy+ih<=mapHeight&&iw*ih<mapWidth*mapHeight/10,
+ '初始岛地形必须位于画幅内并限于局部');
+for(const {atlas} of [first[1],...second,...third.slice(0,-1)]){
+ assert.equal(atlas.surface,third[0].atlas.surface,'第二纪末不应替换整张概览图');
+ assert.equal(atlas.detail,third[0].atlas.detail,'第二纪末不应替换整张高清图');
+}
+const withIsland=new Set([first[1],...second.slice(0,-1)]);
+for(const frame of timeline){
+ assert.equal(frame.atlas.patch,withIsland.has(frame)?island.patch:undefined,frame.label+' 初始岛地形时期不符');
+ assert.deepEqual(frame.atlas.patchBox,withIsland.has(frame)?island.patchBox:undefined,frame.label+' 初始岛画幅不符');
+}
 assert.ok(first[0].barriers.length===0&&first[1].barriers.length===1,'西大陆封印应从第一纪 566 年起出现');
 assert.ok(third.find(c=>c.label==='大灾变').regions.some(r=>r.title==='神弃之地'),'大灾变应标出神弃之地');
 assert.equal(new Set(fourth.map(c=>c.atlas.surface)).size,1);
@@ -58,6 +74,9 @@ for(const frame of fourth.slice(5)){
   assert.ok(frame.regions.some(r=>r.title===title),title);
 }
 assert.ok(fifth.every(c=>c.atlas.areas.every(a=>a.d)&&c.atlas.borders.every(b=>b.d)),'第五纪图形应在首屏可用');
+assert.deepEqual(Object.keys(data.archive),['fourth'],'图集只拆分未内嵌的轮廓，不再发布旧版几何包');
+assert.doesNotMatch(html,/\/js\/map-(geometry|terrain)\.js\b/,'首页不得重新引入旧版几何或地形脚本');
+for(const c of timeline)assert.equal(c.atlas.needsLines,c.era===4,c.label+' 轮廓分包依赖不符');
 for(const url of Object.values(data.archive))assert.ok(url.startsWith('/lotm-wiki.github.io/images/maps/'));
 const loadArchive=url=>data.restore(JSON.parse(fs.readFileSync(path.join('public',url.slice('/lotm-wiki.github.io/'.length)),'utf8')));
 loadArchive(data.archive.fourth);
@@ -66,8 +85,29 @@ for(const frame of timeline){
  assert.deepEqual(frame.atlas.viewBox,data.geometry.viewBox,frame.label+' 底图应沿用统一画幅');
 }
 assert.equal(prehistory[0].atlas.labels.length,0,'史前底图不显示无词条标注');
-loadArchive(data.archive.early);
-assert.ok(data.geometry.shapes&&data.basemaps.earth);
+assert.ok(timeline.every(c=>!c.atlas.needsLines),'加载分包后仍有缺失的轮廓');
+// Compare the layouts delivered by Hexo, including cities resolved through
+// different entries in different periods. A polity's centre may move.
+const layouts=new Map(),cityAnchors=new Map();
+for(const frame of timeline){
+ const hasIsland=frame.atlas.labels.some(l=>l.name==='初始岛');
+ for(const label of frame.atlas.labels){
+  const point=label.point||frame.cities.find(city=>city.id===label.city)?.at;
+  const key=[label.layer,label.name,point,label.name==='深渊入口'&&hasIsland].join('|');
+  const layout=[label.layer==='countries'?null:label.at,label.size,!!label.detail];
+  if(!layouts.has(key))layouts.set(key,layout);
+  assert.deepEqual(layout,layouts.get(key),frame.label+' 标注位置或层级变化 '+label.name);
+  if(label.layer==='cities'){
+   const site=point.join(',');
+   if(!cityAnchors.has(site))cityAnchors.set(site,label.at);
+   assert.deepEqual(label.at,cityAnchors.get(site),frame.label+' 同址更名偏移 '+label.name);
+  }
+  if(!label.political?.at)continue;
+  const seat=key+'|political',caption=[label.political.at,label.political.size];
+  if(!layouts.has(seat))layouts.set(seat,caption);
+  assert.deepEqual(caption,layouts.get(seat),frame.label+' 政区图文字锚点变化 '+label.name);
+ }
+}
 assert.deepEqual(fifth.map(c=>c.label),['初期','621年','642年','738年','743年','1173年','1193年',
  '约1224年','1299年','1349年','1352年初','1352年9月','约1354年','1358年']);
 assert.deepEqual(fifth.filter(c=>c.defaultView).map(c=>c.id),['event-0002']);
@@ -90,6 +130,35 @@ for(const current of [...fourth,...fifth]){
  if(other.era===current.era)assert.ok((motion.yearRange(other)?.[0]??0)<=motion.yearRange(current)[0]);
 }
 const at=label=>fifth.find(c=>c.label===label);
+// Reproduce the fitted desktop, two portrait maps and a short landscape
+// viewport. Approximate the measured CJK glyph box, including half-width dots.
+for(const height of [887,653,476,227]){
+ const scale=height/mapHeight,anchors=transport.overviewPositions(timeline,scale);
+ const measure=(name,em)=>[em*(name.length-(name.match(/·/g)||[]).length/2),em*(height===887?1.40625:1.400390625)];
+ const enabled=new Set(['regions','terrain','countries']);
+ for(const [view,steps] of [['总览',0],['地形放大',5],['城市',0],['城市放大',3]]){
+  if(view==='城市')enabled.add('cities');
+  const detail=steps>0,ratio=scale*1.25**steps;
+  const captions=timeline.map(c=>transport.atlasCaptions(c,enabled));
+  const scenes=transport.captionLayout(captions,anchors,ratio,detail,{left:0,right:mapWidth*ratio},measure);
+  for(let i=1;i<scenes.length-1;i++)for(const [name,item] of scenes[i]){
+   const prev=scenes[i-1].get(name),next=scenes[i+1].get(name);
+   if(prev&&next&&prev.visible===next.visible)
+    assert.equal(item.visible,prev.visible,`${height}px ${view} ${timeline[i].label} ${name} 不应单期显隐`);
+  }
+  if((height===887&&view==='总览')||(height===653&&view==='地形放大')){
+   for(const [frame,name] of [[third[1],'约克山'],[fourth[4],'中部高原'],[at('约1224年'),'远古森林']]){
+    const i=timeline.indexOf(frame),position=scene=>{
+     const item=scene.get(name);
+     assert.ok(item?.visible,name+' 应在前后各期保留');
+     return [item.box.left+item.dx,item.box.top+item.dy];
+    };
+    assert.deepEqual(position(scenes[i-1]),position(scenes[i]),name);
+    assert.deepEqual(position(scenes[i+1]),position(scenes[i]),name);
+   }
+  }
+ }
+}
 const names=label=>new Set(at(label).atlas.labels.map(t=>t.name));
 const topic=(label,name)=>at(label).annotations.find(a=>a.name===name);
 assert.equal(topic('1349年','间海').scope,'geography');
@@ -125,7 +194,10 @@ for(const frame of [...fourth,...fifth]){
   const city=frame.cities.find(c=>c.id===label.city);
   assert.ok(city?.excerpt&&city.excerptSources?.length,frame.label+' 缺少地点正文或出处 '+label.name);
   if(city.related){
-   assert.ok(earlyFrames.has(frame)&&city.certainty==='inferred',frame.label+' 相关地点需标为推演 '+label.name);
+   assert.ok(city.certainty==='inferred',frame.label+' 相关地点需标为推演 '+label.name);
+   if(!earlyFrames.has(frame))assert.ok(
+     at('1299年').cities.some(old=>old.id===city.id&&old.related===city.related&&String(old.at)===String(city.at)),
+     frame.label+' 沿用遗址必须对应前期同一推演地点 '+label.name);
    assert.ok(city.excerpt.includes(city.related)||city.sourcePath.endsWith('/'+city.related+'/index.md'),label.name+' 关联对象不符');
   }
  }
@@ -141,6 +213,25 @@ assert.match(historicSite(at('621年'),'河谷聚落旧址').excerpt,/一千六�
 assert.match(historicSite(at('621年'),'河谷外城邦').excerpt,/不死鸟/);
 assert.match(historicSite(at('621年'),'旷野城址').excerpt,/异种王/);
 const siteAt=(year,name)=>at(year).cities.find(c=>c.name===name);
+for(const frame of timeline.slice(timeline.indexOf(second[0]))){
+ assert.ok(frame.annotations.some(t=>t.name==='衰败森林'&&t.excerpt.includes('巨人王庭')),frame.label+' 缺少王庭附近的衰败森林');
+}
+for(const frame of fifth.slice(fifth.indexOf(at('1349年')))){
+ for(const name of ['第一帝国旧都','夜之国旧址','西弥姆遗址','精灵遗址','晨曦镇旧址','河谷聚落旧址','旷野城址']){
+  assert.deepEqual(historicSite(frame,name)?.at,siteAt('1299年',name).at,frame.label+' 旧址断档 '+name);
+ }
+}
+for(const frame of [...fourth.slice(3),at('约1224年'),at('1299年')]){
+ for(const name of ['星星高原','帕斯河谷',...(frame.era===4?['哈加提草原']:[])]){
+  const topic=frame.annotations.find(a=>a.name===name);
+  assert.ok(frame.regions.some(r=>r.title===name&&r.url===topic.url&&r.excerpt===topic.excerpt),
+    frame.label+' 地区与词条预览不符 '+name);
+ }
+}
+for(const frame of fifth.slice(1))assert.ok(frame.atlas.labels.some(l=>l.name==='哈加提王国'),frame.label+' 哈加提名称中断');
+for(const frame of fifth.slice(fifth.indexOf(at('1173年')))){
+ assert.ok(historicSite(frame,'达米尔港')&&!historicSite(frame,'达米尔港').country,'达米尔港归属不详');
+}
 assert.match(siteAt('1299年','风暴圣坛').excerpt,/圣坛迁至帕苏岛/);
 assert.match(siteAt('1358年','风暴之渊教堂').excerpt,/风暴之渊教堂/);
 assert.match(siteAt('1352年9月','乌托邦').excerpt,/秘偶城镇/);
@@ -169,7 +260,9 @@ if(process.argv.includes('--compare-atlas')){
   assert.equal(svg.getAttribute('viewBox'),atlas.viewBox.join(' '),id+' 画幅与离线稿不符');
   const terrain=svg.querySelector('[data-terrain]');
   const revision=createHash('sha256').update(terrain.outerHTML).digest('hex').slice(0,12);
-  for(const url of [atlas.surface,atlas.detail]){
+  // The island carries the earlier drawing's revision. The shared surface
+  // and detail are checked against 2561 and each pre-cataclysm drawing.
+  for(const url of atlas.patch?[atlas.patch]:[atlas.surface,atlas.detail]){
    assert.equal(new URL(url,'https://localhost').searchParams.get('v'),revision,id+' 底图有更新，请重新导入图集');
   }
   const read=selector=>[...svg.querySelectorAll(selector)];
@@ -219,7 +312,7 @@ if(process.argv.includes('--compare-atlas')){
 }
 const unique=new Set(Object.values(data.archive));
 for(const checkpoint of data.checkpoints){
- for(const url of [checkpoint.atlas?.surface,checkpoint.atlas?.detail,checkpoint.atlas?.distances,checkpoint.atlas?.towns,checkpoint.atlas?.politics,checkpoint.url,...(checkpoint.barriers||[]).map(b=>b.url),...checkpoint.annotations.map(a=>a.url),...checkpoint.regions.map(r=>r.url),...checkpoint.cities.map(city=>city.url)].filter(Boolean)){
+ for(const url of [checkpoint.atlas?.surface,checkpoint.atlas?.detail,checkpoint.atlas?.patch,checkpoint.atlas?.distances,checkpoint.atlas?.towns,checkpoint.atlas?.politics,checkpoint.url,...(checkpoint.barriers||[]).map(b=>b.url),...checkpoint.annotations.map(a=>a.url),...checkpoint.regions.map(r=>r.url),...checkpoint.cities.map(city=>city.url)].filter(Boolean)){
   if(unique.has(url))continue;
   unique.add(url);
   assert.ok(url.startsWith('/lotm-wiki.github.io/'),'部署子路径错误：'+url);
